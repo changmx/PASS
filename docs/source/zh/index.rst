@@ -2,7 +2,7 @@ PASS 使用手册
 =============
 
 PASS（Particle Accelerator Simulation Studio）用于六维粒子跟踪与束流动力学分析，
-支持基于元件或 Twiss 传输映射的跟踪，以及注入、射频系统、集体效应与束流诊断。
+支持基于元件或 Twiss 传输映射的跟踪，以及注入、射频系统、集体效应与束流诊断。对受支持的元件模型，可启用粒子级自旋与极化追踪。
 
 使用 Python 时，从 :doc:`input_generation` 开始；使用图形界面时，参阅 :doc:`gui`。
 设置束流参数前，请先阅读 :doc:`injection` 中的坐标与参考粒子约定。
@@ -24,6 +24,7 @@ PASS（Particle Accelerator Simulation Studio）用于六维粒子跟踪与束�
 
    injection
    element/index
+   spin_tracking
    twiss
    aperture
    reorganize

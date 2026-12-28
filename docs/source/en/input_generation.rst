@@ -463,6 +463,11 @@ MainConfig (Global Parameters)
      - ``str``
      - ``'float64'``
      - Coordinate storage: float32 or float64.
+   * - ``spin_tracking``
+     - ``Spin tracking``
+     - ``SpinTrackingConfig | None``
+     - ``None``
+     - Optional particle-level spin model, disabled by default; see :doc:`spin_tracking`.
    * - ``num_gpu``
      - ``Number of GPU devices``
      - ``int``

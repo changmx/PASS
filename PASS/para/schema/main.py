@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, Field, ConfigDict, model_validator
 
+from PASS.para.schema.spin import SpinTrackingConfig
 from PASS.utils.input_snapshot import canonicalize_task_name, normalize_task_name
 
 
@@ -176,6 +177,8 @@ class MainConfig(BaseModel):
         alias="Timing",
         description="Execution timing and progress reporting settings",
     )
+
+    spin_tracking: SpinTrackingConfig | None = Field(default=None, alias="Spin tracking")
 
     # --- optional module flags ---
     is_beambeam: bool = Field(

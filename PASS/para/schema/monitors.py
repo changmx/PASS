@@ -3,9 +3,21 @@
 Consumed by PASS.commands.monitor.* via Command.create(**kwargs).
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, ConfigDict, StrictInt
+
+
+class SpinMonitorItem(BaseModel):
+    """Record surviving-bunch polarization and selected live particle IDs."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    order: StrictInt | None = Field(default=None, alias="Order")
+    s: float = Field(alias="S (m)", allow_inf_nan=False)
+    command: str = Field(default="SpinMonitor", alias="Command")
+    sample_every_turns: StrictInt = Field(default=1, ge=1, alias="Sample every (turns)")
+    particle_ids: list[Annotated[StrictInt, Field(gt=0, le=2147483647)]] = Field(default_factory=list, max_length=4096, alias="Particle IDs")
 
 
 class StatMonitorItem(BaseModel):

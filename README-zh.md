@@ -2,9 +2,9 @@
 
 [English](README.md) | [中文](README-zh.md)
 
-PASS（Particle Accelerator Simulation Studio）是用于六维粒子跟踪与束流动力学分析的 Python 程序，支持基于元件或 Twiss 传输映射的跟踪、束流注入、射频系统、空间电荷、尾场及束流诊断，可使用 CPU 或 NVIDIA GPU 执行计算。
+PASS（Particle Accelerator Simulation Studio）是用于六维粒子跟踪与束流动力学分析的 Python 程序，支持基于元件或 Twiss 传输映射的跟踪、束流注入、射频系统、空间电荷、尾场及束流诊断，可使用 CPU 或 NVIDIA GPU 执行计算。通过受支持的元件模型，两种后端均可选用粒子级自旋与极化追踪功能。
 
-[使用手册](https://changmx.github.io/PASS/zh/index.html) · [示例](example) · [版本发布](https://github.com/changmx/PASS/releases) · [问题反馈](https://github.com/changmx/PASS/issues)
+[使用手册](https://changmx.github.io/PASS/zh/index.html) · [自旋与极化追踪](docs/source/zh/spin_tracking.rst) · [示例](example) · [版本发布](https://github.com/changmx/PASS/releases) · [问题反馈](https://github.com/changmx/PASS/issues)
 
 ## 安装
 

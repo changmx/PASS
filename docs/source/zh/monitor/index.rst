@@ -22,6 +22,9 @@
    * - :doc:`phaseadvancemonitor`
      - 单粒子小数工作点
      - 完整分析窗口
+   * - :doc:`spinmonitor`
+     - 束团极化率及指定粒子自旋矢量
+     - 指定圈数间隔
    * - :doc:`slow_extraction_monitor`
      - 指定引出 source 的 spill
      - 圈数和/或物理时间分箱
@@ -34,6 +37,7 @@
    statmonitor
    distmonitor
    particlemonitor
+   spinmonitor
    phaseadvancemonitor
    slow_extraction_monitor
 
@@ -44,7 +48,7 @@ beam 仍保留全部谐波槽位。没有分配粒子记录的空槽会被逐束
 不生成该束团的输出文件。判断依据是已分配的粒子范围，而非存活粒子数量。
 为后续注入预留的记录仍然有效；粒子已经全部损失的束团也继续保留损失诊断和
 存活数量为零的统计记录。重分组后如果有粒子进入空槽，监视器会在下一次计划采样时
-记录该槽。ParticleMonitor 和 SlowExtractionMonitor 仍保存整个 beam 的轨迹或
+记录该槽。SpinMonitor 将采样的谐波槽汇集至每个监视器的 CSV 文件；无存活粒子时记录存活数为 0、自旋统计量为 NaN。ParticleMonitor 和 SlowExtractionMonitor 仍保存整个 beam 的轨迹或
 引出汇总，空槽不会增加文件。
 
 粒子注入后，其身份编号 ``abs(tag)`` 在损失和重分组过程中保持不变。

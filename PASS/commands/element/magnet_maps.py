@@ -320,12 +320,33 @@ def _upload_coefficients(element, name, coefficients, dtype, device):
     return buffers
 
 
+def _spin_multipole_source():
+    from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, extend_main, replace_once as sub, add_parameter, readonly_shadow
+    s = extend_main(MULTIPOLE_KERNEL_BODY, "track_multipole_dkd", "index")
+    s = sub(s, "    pass_kick(px, py, x, y, knl, ksl, inv_fact, order, ds);",
+            "    sp.poly(x,px,y,py,dp,knl,ksl,inv_fact,order,ds,false);\n    pass_kick(px, py, x, y, knl, ksl, inv_fact, order, ds);")
+    s = sub(
+        s, "    alive = pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, knl, ksl, inv_fact, order, fringe, frngmax, kill, f1, f2, true);",
+        "    if(sp.edges && mode!=0 && !(kill&1)) sp.poly(xi,pxi,yi,pyi,dpi,knl,ksl,inv_fact,order,1.,true);\n    alive = pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, knl, ksl, inv_fact, order, fringe, frngmax, kill, f1, f2, true);"
+    )
+    s = sub(
+        s, "        pass_kick(pxi, pyi, xi, yi, knl, ksl, inv_fact, order, (pass_real_t)1);",
+        "        sp.poly(xi,pxi,yi,pyi,dpi,knl,ksl,inv_fact,order,1.,false);\n        pass_kick(pxi, pyi, xi, yi, knl, ksl, inv_fact, order, (pass_real_t)1);"
+    )
+    s = sub(
+        s, "    if (alive) {\n        x[index] = xi;",
+        "    if(alive && ti>0 && sp.edges && mode!=0 && !(kill&2)) sp.poly(xi,pxi,yi,pyi,dpi,knl,ksl,inv_fact,order,-1.,true);\n    if (alive) {\n        x[index] = xi;"
+    )
+    s = add_parameter(s, "pass_dkd_step", "PassSpin& sp", "sp")
+    return SPIN_CUDA + readonly_shadow(s)
+
+
 @lru_cache(maxsize=None)
-def _get_multipole_kernel(dtype, device, fringe_active=False):
+def _get_multipole_kernel(dtype, device, fringe_active=False, spin=False):
     import cupy as cp
 
     with cp.cuda.Device(device):
-        return cp.RawKernel(CUDA_REAL_PREAMBLE + MULTIPOLE_KERNEL_BODY,
+        return cp.RawKernel(CUDA_REAL_PREAMBLE + (_spin_multipole_source() if spin else MULTIPOLE_KERNEL_BODY),
                             "track_multipole_dkd",
                             options=("--std=c++17", f"-DPASS_USE_FLOAT={int(np.dtype(dtype).itemsize == 4)}",
                                      f"-DPASS_ENABLE_FRINGE={int(fringe_active)}"))
@@ -347,11 +368,16 @@ def _launch_multipole_bunch(element, beam, bunch, turn, kn, ks, inv_fact, mode):
     fringe_args = fringe_maps.arguments(real, fringe_active) if fringe_maps is not None else (np.int32(0), np.int32(2), np.int32(0), real(0), real(0))
     device = cp.cuda.runtime.getDevice()
     coefficients = _upload_coefficients(element, "multipole", (kn, ks, inv_fact), p.dtype, device)
+    has_spin = getattr(p, 'spin', None) is not None
     kernel = _get_multipole_kernel(np.dtype(p.dtype).str, device, fringe_active)
-    kernel(((end - start + 255) // 256, ), (256, ),
-           (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end), real(
-               bunch.beta * bunch.gamma), real(1 / bunch.gamma), np.float64(element.length), real(element.s), np.int32(turn), *coefficients,
-            np.int32(len(kn) - 1), np.int32(element.num_slice), np.int32(element.integrator != "uniform"), np.int32(mode), *fringe_args))
+    args = (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end), real(bunch.beta * bunch.gamma),
+            real(1 / bunch.gamma), np.float64(element.length), real(element.s), np.int32(turn), *coefficients, np.int32(len(kn) - 1),
+            np.int32(element.num_slice), np.int32(element.integrator != "uniform"), np.int32(mode), *fringe_args)
+    if has_spin:
+        from PASS.commands.spin.gpu_kernel_hooks import spin_launch_args
+        shadow = _get_multipole_kernel(np.dtype(p.dtype).str, device, fringe_active, True)
+        shadow(((end - start + 255) // 256, ), (256, ), args + spin_launch_args(beam, bunch))
+    kernel(((end - start + 255) // 256, ), (256, ), args)
 
 
 def _compile_stage_kernel(source, body, dtype, device, *, use_double=False):
@@ -382,16 +408,20 @@ class _GpuBody:
         self.blocks = ((bunch.end_idx - bunch.start_idx + 255) // 256, )
         self.position = element.s - element.length
 
-    def stage(self, kernel, coefficients, *, use_double=False):
+    def stage(self, kernel, coefficients, *, use_double=False, spin_kernel=None):
         p, bunch = self.p, self.bunch
         real = np.float64 if use_double else p.real
         cache = _upload_coefficients(self.element, "stage", coefficients, np.float64 if use_double else p.dtype, self.key[1])
         order = np.int32(len(coefficients[1]) - 1)
 
         def launch(length, action):
-            kernel(self.blocks, (256, ), (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(
-                bunch.start_idx), np.int32(bunch.end_idx), real(bunch.beta), real(bunch.beta * bunch.gamma), real(
-                    1 / bunch.gamma), np.float64(length), real(self.position), np.int32(self.turn), *cache, order, np.int32(action)))
+            args = (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(bunch.start_idx), np.int32(bunch.end_idx),
+                    real(bunch.beta), real(bunch.beta * bunch.gamma), real(1 / bunch.gamma), np.float64(length), real(self.position),
+                    np.int32(self.turn), *cache, order, np.int32(action))
+            if spin_kernel is not None:
+                from PASS.commands.spin.gpu_kernel_hooks import spin_launch_args
+                spin_kernel(self.blocks, (256, ), args + spin_launch_args(self.beam, bunch))
+            kernel(self.blocks, (256, ), args)
 
         return launch
 

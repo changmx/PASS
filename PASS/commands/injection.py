@@ -246,6 +246,8 @@ class Injection(Command):
                                            (bunch.t0 - injection_time))
                     for observer in tuple(getattr(beam, "_bunch_injection_observers", ())):
                         observer(bunch.harmonic_id, turn)
+                if getattr(p, "spin", None) is not None:
+                    p.spin[destination] = xp.asarray(beam.spin_config.initial_spin, dtype=xp.float64)
                 p.tag[destination] = state.reserved_ids[destination]
                 p.lost_turn[destination], p.lost_position[destination] = -1, -1
                 state.record_batch(first, count, turn, batch)
