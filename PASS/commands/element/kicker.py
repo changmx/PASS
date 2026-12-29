@@ -417,9 +417,9 @@ extern "C" __global__ void transfer_kicker(
         double ps2_entry = r2 - (double)px[i] * px[i] - (double)py[i] * py[i];
         double px_exit = px[i] + hkick, py_exit = py[i] + vkick;
         double ps2_exit = r2 - px_exit * px_exit - py_exit * py_exit;
-        // Preserve the native orbit rounding independently of the FP64 spin kick.
-        px[i] += (pass_real_t)hkick;
-        py[i] += (pass_real_t)vkick;
+        // Match the CPU map by rounding only the final momentum to storage precision.
+        px[i] = (pass_real_t)px_exit;
+        py[i] = (pass_real_t)py_exit;
         double ps2_stored = r2 - (double)px[i] * px[i] - (double)py[i] * py[i];
         if (!(momentum_ratio > 0. && isfinite(r2) && ps2_entry > 0. && ps2_exit > 0. && ps2_stored > 0.)) {
             tag[i] = -tag[i];
