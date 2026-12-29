@@ -9,6 +9,18 @@ command.
 Configuration
 -------------
 
+Place the monitor at injection (``S = 0``) or at the exit of a transport
+element. At the same position the transport must execute before the monitor,
+including when using explicit ``Order``. An entrance observation therefore
+uses the exit of the preceding transport or the injection plane. To observe
+at the end of an empty stretch, include the corresponding drift.
+Internal integration slices do not execute external monitors. Preflight
+rejects observations inside an unsplit element and at unreached positions.
+The path from injection to the monitor must be continuous. Each transport
+exit position must agree with the cumulative length within :math:`10^{-6}` m.
+The monitor and its transport exit must share the same position key on the
+:math:`10^{-10}` m ordering grid.
+
 .. code-block:: python
 
    from PASS.para.schema.monitors import SpinMonitorItem
@@ -57,7 +69,15 @@ Equivalent JSON entry within the ``Sequence`` object:
    * - ``particle_ids``
      - ``Particle IDs``
      - ``[]``
-     - Optional positive particle IDs (maximum 4096 entries); an empty list disables individual histories.
+     - Optional positive particle IDs (maximum 4096 entries). An empty list disables individual histories.
+
+Preflight warns about duplicate IDs and IDs above the total macroparticle
+count of the beam. A selected live particle is written once per sample.
+An ID outside the allocated range produces no particle rows.
+Rows follow the current order of particles within each bunch.
+On GPU, the monitor computes bunch statistics and selects particle IDs
+on the device. Only the summary and the selected live particle records
+are copied to the host for output.
 
 Output files
 ------------

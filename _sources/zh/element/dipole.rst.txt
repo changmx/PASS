@@ -119,6 +119,49 @@ PASS 中的弯转磁铁为 **厚元件** （ ``length > 0`` ），支持完整�
 绝对正、斜多极场误差与静态 DX/DY/DPSI 准直误差使用公共 :ref:`zh-error` 接口。
 准直只移动磁场，孔径和 SC 边界保持在设计坐标系。
 
+启用 :doc:`../spin_tracking` 后，有限长度 SBend 将绝对多极场误差视为
+沿主体分布的场。``hard-edge`` 模型在入口映射之后、出口映射之前，
+分别在主体的局部坐标系中施加一次由误差场产生的纵向场冲量。
+记积分误差为 :math:`E_n = \Delta K_n L + i\Delta K_{sn} L` ，
+令 :math:`w=x+iy` ，带符号的归一化纵向场积分为
+
+.. math::
+
+   \pm\operatorname{Im}\sum_n \frac{E_n w^{n+1}}{L(n+1)!},
+
+其中入口取正号，出口取负号。主场有自身的端面映射。
+``body-only`` 省略自旋边缘项，仍保留坐标系旋转。
+
+在 RKR 模型中，两次误差场踢转之间的竖直主场保持 :math:`p_y` 和动量大小不变。
+对于纵向动量为正的粒子，在带符号的步长 :math:`\Delta s` 内，
+局部动量方向变化量和实验室系中绕竖直轴的转角分别为
+
+.. math::
+
+   \Delta\alpha = 2\operatorname{atan2}\!\left(
+      p_{x,f}-p_{x,i},\,p_{s,i}+p_{s,f}\right),\qquad
+   \phi = \Delta\alpha - h\Delta s .
+
+恒定磁场的 BMT 解使用实验室系转角 :math:`\phi` ，在出口转回局部坐标系。
+所用动量已包含弱聚焦效应。无误差场时一次计算整个主体，有误差场时
+分别计算每次误差场踢转前后的主场进动，包括 Yoshida 负长度子步。
+这样可避免对两个很大的 :math:`z` 值做差。
+
+在同一踢转中心，弱聚焦和多极场误差的动量增量可在位置不变时相加，
+相应的自旋旋转一般不可交换。计算自旋时，将弱聚焦动量增量
+:math:`\Delta p_x=-k_0 h x\,\Delta s` 平分到相邻的两段主场中。
+误差场位于两段之间，按其自身踢转的中点动量计算自旋进动。
+这种对称顺序保持原有轨道映射，并允许光滑场中的 Yoshida 积分达到四阶自旋收敛。
+误差场系数按单位设计长度的动量踢处理，不额外乘以 :math:`1+h x`。
+
+在 DKD 模型中，每个带符号的踢转子步都在同一位置合并主场和多极误差场。
+按总动量增量的中点计算一次 BMT 旋转，其中水平动量增量包含曲率项。
+这样即使存在斜多极误差场，自旋更新也保持对称。轨道踢转顺序保持不变。
+
+自旋相位仍受轨道精度影响。应在目标跟踪圈数下增加 ``Num slices`` ，
+同时检查轨道和自旋相位的收敛性。DKD 模型采用单独的踢转近似，
+离轴时可能残留相位偏差。仅凭自旋模长守恒无法判断相位精度。
+
 扩展参数（预留）
 ~~~~~~~~~~~~~~~~~~
 
@@ -366,7 +409,7 @@ PASS 采用归一化曲线坐标，六维相空间变量为 :math:`(x, p_x, y, p
 
   - 当 :math:`e_1 = 0` 时，YRotation 和 Wedge 均跳过（无边缘角效应）
   - 当 ``fint`` = 0 或 ``hgap`` = 0 时，有限间隙项消失；只要 :math:`K_0 \ne 0`，仍执行几何非线性边缘映射。
-  - 当 :math:`K_0 = 0` 时，Fringe 和 Wedge 均跳过
+  - 当 :math:`K_0 = 0` 时，主场 Fringe 消失，Wedge 与端面坐标旋转相互抵消。
   - 入口和出口的执行顺序互为镜像
   - **出口处**，边缘场由上升变为下降，因此 Fringe 使用 :math:`-K_0`；Wedge 仍在同一均匀磁场中旋转，保留 :math:`K_0`。
 
@@ -1151,82 +1194,35 @@ Delta-ell 与 zeta 的关系
   不要将 :math:`\Delta\ell` 直接加到 :math:`\zeta` 上。 :math:`\Delta\ell` 是路径长度， :math:`\zeta` 是时间相关坐标，两者通过 :math:`-\Delta\ell/\text{rvv}` 联系。
 
 
-arcsin 的 clip 处理
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+弱场下的 Wedge 与零场极限
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Wedge 中 :math:`D` 的计算用到 :math:`\arcsin` ：
-
-.. math::
-
-  D = \arcsin(A \cdot p_x) - \arcsin(A \cdot p_x')
-
-其中 :math:`A = 1/\sqrt{(1+\delta)^2 - p_y^2}` 。理论上 :math:`|A \cdot p_x| \leq 1` （因为 :math:`|p_x| \leq \sqrt{(1+\delta)^2 - p_y^2}` ），但 **浮点误差** 可能导致 :math:`A \cdot p_x = 1.0000000001` ，此时 Python 的 ``np.arcsin`` 返回 NaN 并触发 RuntimeWarning。
-
-代码中使用 ``np.clip`` 将参数限制在 :math:`[-1, 1]` 范围内：
-
-.. code-block:: python
-
-  arg_px = np.clip(arg_px, -1.0, 1.0)
-  arg_new_px = np.clip(arg_new_px, -1.0, 1.0)
-
-裁剪用于避免边界附近的浮点舍入使反正弦参数超出定义域。
-
-
-K0=0 时 Wedge 退化为 YRotation 的证明
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Wedge 的** :math:`p_x'` **公式** ：
+对于在两个坐标系中均向前运动的粒子，令 :math:`\alpha=\arcsin(Ap_x)` 、
+:math:`\alpha'=\arcsin(Ap_x')` 。场引起的转角为
+:math:`\theta+D=\alpha+\theta-\alpha'` 。由半角恒等式得到
 
 .. math::
 
-  p_x' = p_x \cos\theta + (p_z - b_1 x) \sin\theta
+   \tan\frac{\theta+D}{2}
+   = \frac{\sin(\alpha+\theta)-\sin\alpha'}{\cos(\alpha+\theta)+\cos\alpha'}
+   = \frac{b_1 x \sin\theta}{p_z\cos\theta-p_x\sin\theta+p_z'}.
 
-令 :math:`b_1 = K_0 \chi \to 0` ：
-
-.. math::
-
-  p_x' = p_x \cos\theta + p_z \sin\theta
-
-YRotation 的 :math:`p_x'` 公式为 :math:`p_x' = \cos\alpha \cdot p_x - \sin\alpha \cdot p_z` 。令 :math:`\alpha = -\theta` ：
+CPU 和 GPU 均用 ``atan2`` 计算此角，避免弱场下相近角度相减造成精度损失。
+当 :math:`b_1\to0` 时，:math:`D\to-\theta` ，映射连续。
+零场下 :math:`p_z'=p_z\cos\theta-p_x\sin\theta>0` ，因此
 
 .. math::
 
-  p_x' = \cos\theta \cdot p_x + \sin\theta \cdot p_z
+   \begin{aligned}
+   p_x' &= p_x\cos\theta+p_z\sin\theta, &
+   x' &= x p_z/p_z',\\
+   \Delta y &= p_y x\sin\theta/p_z', &
+   \Delta\ell &= (1+\delta)x\sin\theta/p_z'.
+   \end{aligned}
 
-动量公式一致。
-
-**位置** :math:`x'` ：
-
-令 :math:`b_1 = 0` ， Wedge 的 :math:`x'` 化简为：
-
-.. math::
-
-  x' = x \cos\theta + \frac{2 x \sin\theta \cdot p_x'}{p_z' + p_z \cos\theta - p_x \sin\theta}
-
-利用旋转正交性 :math:`p_z' = p_x \sin\theta + p_z \cos\theta` ，分母变为 :math:`2 p_z \cos\theta` ，最终得到：
-
-.. math::
-
-  x' = \frac{x \cdot p_z}{p_z'} = \frac{x \cdot p_z}{p_x \sin\theta + p_z \cos\theta}
-
-与 YRotation 的位置公式一致。
-
-**y 和** :math:`\zeta` ：
-
-当 :math:`b_1 \to 0` 时， :math:`D \to 0` ， :math:`\theta + D \to \theta` ，所以 :math:`\Delta y = p_y \theta / b_1 \to \infty` 。
-
-这意味着 :math:`y` 和 :math:`\zeta` 的公式在 :math:`b_1 \to 0` 时发散。因此 Wedge 的 :math:`b_1 = 0` 极限不是连续的——当 :math:`|b_1| < \epsilon` 时，代码直接跳转到 YRotation 分支：
-
-.. code-block:: python
-
-  if abs(b1) < const.eps:
-      # 直接调用 YRotation，跳过含 1/b1 的计算
-      self._y_rotation_cpu(x, px, y, py, z, dp, tag, mask, theta, beta0)
-      return
-
-.. note::
-
-  Wedge 在 :math:`b_1 = 0` 时通过 **代码分支结构** 退化为 YRotation。动量和位置的公式在 :math:`b_1 \to 0` 极限下一致，但 :math:`y` 和 :math:`\zeta` 含有 :math:`1/b_1` 因子，极限不连续，必须用分支处理。
+当 :math:`|b_1|<\epsilon` 时，程序直接调用等价的
+:math:`\mathrm{YRotation}(-\theta)` 。无场时该映射与端面坐标旋转相互抵消，
+轨道和自旋均不受端面角影响。
 
 边缘角正负号定义
 ----------------

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JSON 输入文件检测 &mdash; PASS 0.6.3 使用手册</title>
+  <title>JSON 输入文件检测 &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -170,8 +170,21 @@ WakeField 求解组、分量字段。自动设计轨迹必须保持物理上有�
 正的动能、粒子数量、发射度、Twiss 参数、分布类型和动量/动能偏移互斥关系。
 同一束流的非空束团必须具有相同的“真实粒子数 / 宏粒子数”，空束团继承此固定权重。
 RF 谐波仍独立于 束团分组数，不要求相等或整数倍。</p></li>
-<li><p>启用 <a class="reference internal" href="spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 时检查自旋配置、粒子种类与反常磁矩、元件及后端
-兼容性和 SpinMonitor 要求；螺线管固定物理场输入必须互斥且元件长度为正。</p></li>
+<li><p>启用的 RFCavity、薄磁铁或薄激励元件位于未拆分的厚元件内部，或排在到达同一出口的
+传输之前时，普通轨道跟踪预检发出警告，开启自旋跟踪时则报错。应在踢的位置拆分传输，
+或用 <code class="docutils literal notranslate"><span class="pre">Order</span></code> 指定先执行到达该处的元件。PASS 不会自动拆分元件或调整其先后关系。</p></li>
+<li><p>SortBunch 和本次运行中会执行的 ReorganizeBunch 也遵循上述规则。默认优先级会让分桶
+先于同位置的传输执行。例如，在漂移出口分桶时，应给漂移设置比分桶命令小的 <code class="docutils literal notranslate"><span class="pre">Order</span></code>，
+使到达时钟与分桶位置一致。该位置的每条命令都要设置互不重复的整数顺序。</p></li>
+<li><p>启用 <a class="reference internal" href="spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 时检查自旋配置、粒子种类与反常磁矩、元件及后端兼容性。
+只允许输入一束流，其中可以有多个束团。预检会确认 <a class="reference internal" href="monitor/spinmonitor.html"><span class="doc">极化监视器（SpinMonitor）</span></a>
+在传输已到达的截面采样，并对重复或超出范围的粒子编号发出警告。
+包括 RF 腔在内的薄踢同样需要位于传输已到达的截面。
+从注入面到这些采样点，每个传输元件的出口位置与累计传输长度之差的绝对值
+应不超过 <span class="math notranslate nohighlight">\(10^{-6}\)</span> m。命令排序以及采样点与出口的匹配仍按
+<span class="math notranslate nohighlight">\(10^{-10}\)</span> m 的位置网格进行。
+螺线管固定物理场输入必须互斥且元件长度为正。GPU 上启用自旋追踪或指定螺线管
+固定物理场时，要求螺线管只有均匀轴向场、无安装偏差、无元件内部空间电荷。</p></li>
 <li><p>手动粒子的行形状和动量定义域。注入窗口为 <code class="docutils literal notranslate"><span class="pre">T</span></code>、间隔为 <code class="docutils literal notranslate"><span class="pre">I</span></code> 时，
 注入次数为 <span class="math notranslate nohighlight">\(M=\lceil T/I\rceil\)</span>，首次注入数量为
 <span class="math notranslate nohighlight">\(\lfloor N/M\rfloor + N\bmod M\)</span>。手动坐标替换首次注入块内的粒子。

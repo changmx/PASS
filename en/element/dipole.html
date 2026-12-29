@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dipole (SBend) &mdash; PASS 0.6.3 User Manual</title>
+  <title>Dipole (SBend) &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -313,6 +313,49 @@ The key in <code class="docutils literal notranslate"><span class="pre">Sequence
 <p>Absolute normal/skew field errors and static DX/DY/DPSI alignment use the
 common <a class="reference internal" href="error.html#en-error"><span class="std std-ref">Element errors</span></a> interface. Alignment moves only the magnetic field;
 apertures and SC boundaries remain in the design frame.</p>
+<p>With <a class="reference internal" href="../spin_tracking.html"><span class="doc">Particle spin tracking</span></a> enabled, a positive-length SBend treats its
+absolute multipole errors as a field distributed over the body. The
+<code class="docutils literal notranslate"><span class="pre">hard-edge</span></code> model adds the corresponding longitudinal field impulse once
+after the entrance map and once before the exit map, in the body’s local
+axes. For integrated errors <span class="math notranslate nohighlight">\(E_n = \Delta K_n L + i\Delta K_{sn} L\)</span>
+and <span class="math notranslate nohighlight">\(w=x+iy\)</span>, the signed normalized longitudinal field integral is</p>
+<div class="math notranslate nohighlight">
+\[\pm\operatorname{Im}\sum_n \frac{E_n w^{n+1}}{L(n+1)!},\]</div>
+<p>with a positive sign at entrance and a negative sign at exit. The main
+field has its own end-face map. <code class="docutils literal notranslate"><span class="pre">body-only</span></code> drops the spin fringe terms
+while retaining the frame rotations.</p>
+<p>For RKR, the vertical main field conserves <span class="math notranslate nohighlight">\(p_y\)</span> and the momentum
+magnitude between error kicks. With positive longitudinal momenta,
+the local change of direction and the laboratory rotation about the
+vertical axis over a signed step <span class="math notranslate nohighlight">\(\Delta s\)</span> are</p>
+<div class="math notranslate nohighlight">
+\[\Delta\alpha = 2\operatorname{atan2}\!\left(
+   p_{x,f}-p_{x,i},\,p_{s,i}+p_{s,f}\right),\qquad
+\phi = \Delta\alpha - h\Delta s .\]</div>
+<p>The constant-field BMT solution uses <span class="math notranslate nohighlight">\(\phi\)</span> in the laboratory and
+returns to the local axes at the exit. The tracked momenta include weak
+focusing. With no errors the calculation covers the entire body. Otherwise
+it runs on either side of each error kick, including negative Yoshida
+substeps. This avoids subtracting two large values of <span class="math notranslate nohighlight">\(z\)</span>.</p>
+<p>At a shared kick center, the weak-focusing and multipole momentum increments
+add at fixed position. The corresponding spin rotations generally do not
+commute. For spin sampling, half of the weak-focusing kick
+<span class="math notranslate nohighlight">\(\Delta p_x=-k_0 h x\,\Delta s\)</span> belongs to each adjacent main-field
+segment. The error field then acts between them, at its own midpoint
+momentum. This symmetric ordering preserves the orbital map and permits
+fourth-order spin convergence with Yoshida integration for smooth fields.
+Error coefficients specify the momentum kick per unit design length,
+without an additional <span class="math notranslate nohighlight">\(1+h x\)</span> factor.</p>
+<p>For DKD, each signed kick combines the main field and the multipole errors
+at the same position. The spin update uses one BMT rotation evaluated at the
+midpoint of the total momentum change, including the curvature term in
+the horizontal momentum. This keeps the spin step symmetric even for a
+skew error field. The orbital kicks retain their original order.</p>
+<p>The phase still depends on the accuracy of the orbit. Check convergence
+of both by increasing <code class="docutils literal notranslate"><span class="pre">Num</span> <span class="pre">slices</span></code> over the intended number of turns.
+The DKD model uses a separate kick approximation that can retain a phase
+bias off axis. Conservation of the spin norm alone cannot establish phase
+accuracy.</p>
 </section>
 <section id="extended-parameters-reserved">
 <h3>Extended Parameters (Reserved)<a class="headerlink" href="#extended-parameters-reserved" title="Link to this heading"></a></h3>
@@ -563,7 +606,7 @@ operation: each element then executes its own entrance and exit maps.</p>
 <ul class="simple">
 <li><p>When <span class="math notranslate nohighlight">\(e_1 = 0\)</span>, both YRotation and Wedge are skipped (no edge angle effect)</p></li>
 <li><p>When <code class="docutils literal notranslate"><span class="pre">fint</span></code> = 0 or <code class="docutils literal notranslate"><span class="pre">hgap</span></code> = 0, the finite-gap terms vanish; the geometric nonlinear fringe map remains when <span class="math notranslate nohighlight">\(K_0 \ne 0\)</span>.</p></li>
-<li><p>When <span class="math notranslate nohighlight">\(K_0 = 0\)</span>, both Fringe and Wedge are skipped</p></li>
+<li><p>When <span class="math notranslate nohighlight">\(K_0 = 0\)</span>, the main fringe vanishes and Wedge cancels the face rotation.</p></li>
 <li><p>The execution order of entrance and exit are mirror images of each other</p></li>
 <li><p><strong>At the exit</strong>, the fringe map uses <span class="math notranslate nohighlight">\(-K_0\)</span> because the field transition reverses from rising to falling. The wedge retains <span class="math notranslate nohighlight">\(K_0\)</span> because it rotates through the same uniform field.</p></li>
 </ul>
@@ -1110,52 +1153,31 @@ derivatives of <span class="math notranslate nohighlight">\(\psi=b_0\tan\phi_0\)
 <p>Do not add <span class="math notranslate nohighlight">\(\Delta\ell\)</span> directly to <span class="math notranslate nohighlight">\(\zeta\)</span>. <span class="math notranslate nohighlight">\(\Delta\ell\)</span> is path length, <span class="math notranslate nohighlight">\(\zeta\)</span> is a time-related coordinate, and the two are related through <span class="math notranslate nohighlight">\(-\Delta\ell/\text{rvv}\)</span>.</p>
 </div>
 </section>
-<section id="arcsin-clipping">
-<h3>arcsin Clipping<a class="headerlink" href="#arcsin-clipping" title="Link to this heading"></a></h3>
-<p>The computation of <span class="math notranslate nohighlight">\(D\)</span> in Wedge uses <span class="math notranslate nohighlight">\(\arcsin\)</span>:</p>
+<section id="weak-field-wedge-and-zero-field-limit">
+<h3>Weak-field wedge and zero-field limit<a class="headerlink" href="#weak-field-wedge-and-zero-field-limit" title="Link to this heading"></a></h3>
+<p>For forward motion in both frames, let <span class="math notranslate nohighlight">\(\alpha=\arcsin(Ap_x)\)</span>
+and <span class="math notranslate nohighlight">\(\alpha'=\arcsin(Ap_x')\)</span>. The field contribution to the
+angle is <span class="math notranslate nohighlight">\(\theta+D=\alpha+\theta-\alpha'\)</span>. The half-angle identity
+gives</p>
 <div class="math notranslate nohighlight">
-\[D = \arcsin(A \cdot p_x) - \arcsin(A \cdot p_x')\]</div>
-<p>where <span class="math notranslate nohighlight">\(A = 1/\sqrt{(1+\delta)^2 - p_y^2}\)</span>. Theoretically <span class="math notranslate nohighlight">\(|A \cdot p_x| \leq 1\)</span> (because <span class="math notranslate nohighlight">\(|p_x| \leq \sqrt{(1+\delta)^2 - p_y^2}\)</span>), but <strong>floating-point errors</strong> may cause <span class="math notranslate nohighlight">\(A \cdot p_x = 1.0000000001\)</span>, in which case Python’s <code class="docutils literal notranslate"><span class="pre">np.arcsin</span></code> returns NaN and triggers a RuntimeWarning.</p>
-<p>The code uses <code class="docutils literal notranslate"><span class="pre">np.clip</span></code> to limit the argument to the <span class="math notranslate nohighlight">\([-1, 1]\)</span> range:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">arg_px</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">arg_px</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-<span class="n">arg_new_px</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">arg_new_px</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>Clipping protects the inverse sine against roundoff near its domain boundary.</p>
-</section>
-<section id="proof-that-wedge-degenerates-to-yrotation-when-k0-0">
-<h3>Proof That Wedge Degenerates to YRotation When K0=0<a class="headerlink" href="#proof-that-wedge-degenerates-to-yrotation-when-k0-0" title="Link to this heading"></a></h3>
-<p><strong>Wedge’s</strong> <span class="math notranslate nohighlight">\(p_x'\)</span> <strong>formula</strong>:</p>
+\[\tan\frac{\theta+D}{2}
+= \frac{\sin(\alpha+\theta)-\sin\alpha'}{\cos(\alpha+\theta)+\cos\alpha'}
+= \frac{b_1 x \sin\theta}{p_z\cos\theta-p_x\sin\theta+p_z'}.\]</div>
+<p>Both CPU and GPU evaluate this angle with <code class="docutils literal notranslate"><span class="pre">atan2</span></code> to avoid cancellation
+of nearly equal angles at weak field. In the limit <span class="math notranslate nohighlight">\(b_1\to0\)</span>,
+<span class="math notranslate nohighlight">\(D\to-\theta\)</span> and the map is continuous. Writing
+<span class="math notranslate nohighlight">\(p_z'=p_z\cos\theta-p_x\sin\theta&gt;0\)</span> at zero field gives</p>
 <div class="math notranslate nohighlight">
-\[p_x' = p_x \cos\theta + (p_z - b_1 x) \sin\theta\]</div>
-<p>Setting <span class="math notranslate nohighlight">\(b_1 = K_0 \chi \to 0\)</span>:</p>
-<div class="math notranslate nohighlight">
-\[p_x' = p_x \cos\theta + p_z \sin\theta\]</div>
-<p>YRotation’s <span class="math notranslate nohighlight">\(p_x'\)</span> formula is <span class="math notranslate nohighlight">\(p_x' = \cos\alpha \cdot p_x - \sin\alpha \cdot p_z\)</span>. Setting <span class="math notranslate nohighlight">\(\alpha = -\theta\)</span>:</p>
-<div class="math notranslate nohighlight">
-\[p_x' = \cos\theta \cdot p_x + \sin\theta \cdot p_z\]</div>
-<p>The momentum formulas are consistent.</p>
-<p><strong>Position</strong> <span class="math notranslate nohighlight">\(x'\)</span>:</p>
-<p>Setting <span class="math notranslate nohighlight">\(b_1 = 0\)</span>, Wedge’s <span class="math notranslate nohighlight">\(x'\)</span> simplifies to:</p>
-<div class="math notranslate nohighlight">
-\[x' = x \cos\theta + \frac{2 x \sin\theta \cdot p_x'}{p_z' + p_z \cos\theta - p_x \sin\theta}\]</div>
-<p>Using the rotation orthogonality <span class="math notranslate nohighlight">\(p_z' = p_x \sin\theta + p_z \cos\theta\)</span>, the denominator becomes <span class="math notranslate nohighlight">\(2 p_z \cos\theta\)</span>, and we finally obtain:</p>
-<div class="math notranslate nohighlight">
-\[x' = \frac{x \cdot p_z}{p_z'} = \frac{x \cdot p_z}{p_x \sin\theta + p_z \cos\theta}\]</div>
-<p>Consistent with YRotation’s position formula.</p>
-<p><strong>y and</strong> <span class="math notranslate nohighlight">\(\zeta\)</span>:</p>
-<p>When <span class="math notranslate nohighlight">\(b_1 \to 0\)</span>, <span class="math notranslate nohighlight">\(D \to 0\)</span>, <span class="math notranslate nohighlight">\(\theta + D \to \theta\)</span>, so <span class="math notranslate nohighlight">\(\Delta y = p_y \theta / b_1 \to \infty\)</span>.</p>
-<p>This means the formulas for <span class="math notranslate nohighlight">\(y\)</span> and <span class="math notranslate nohighlight">\(\zeta\)</span> diverge as <span class="math notranslate nohighlight">\(b_1 \to 0\)</span>. Therefore, the <span class="math notranslate nohighlight">\(b_1 = 0\)</span> limit of Wedge is not continuous—when <span class="math notranslate nohighlight">\(|b_1| &lt; \epsilon\)</span>, the code directly branches to YRotation:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">b1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">const</span><span class="o">.</span><span class="n">eps</span><span class="p">:</span>
-    <span class="c1"># Directly call YRotation, skipping computation containing 1/b1</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">_y_rotation_cpu</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">px</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">py</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">dp</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">theta</span><span class="p">,</span> <span class="n">beta0</span><span class="p">)</span>
-    <span class="k">return</span>
-</pre></div>
-</div>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Wedge degenerates to YRotation at <span class="math notranslate nohighlight">\(b_1 = 0\)</span> through a <strong>code branch structure</strong>. The momentum and position formulas are consistent in the <span class="math notranslate nohighlight">\(b_1 \to 0\)</span> limit, but <span class="math notranslate nohighlight">\(y\)</span> and <span class="math notranslate nohighlight">\(\zeta\)</span> contain a <span class="math notranslate nohighlight">\(1/b_1\)</span> factor, making the limit discontinuous, so a branch is necessary.</p>
-</div>
+\[\begin{split}\begin{aligned}
+p_x' &amp;= p_x\cos\theta+p_z\sin\theta, &amp;
+x' &amp;= x p_z/p_z',\\
+\Delta y &amp;= p_y x\sin\theta/p_z', &amp;
+\Delta\ell &amp;= (1+\delta)x\sin\theta/p_z'.
+\end{aligned}\end{split}\]</div>
+<p>For <span class="math notranslate nohighlight">\(|b_1|&lt;\epsilon\)</span>, the code uses the equivalent
+<span class="math notranslate nohighlight">\(\mathrm{YRotation}(-\theta)\)</span> directly. Together with the face
+rotation this leaves both the trajectory and spin unchanged in the
+absence of fields.</p>
 </section>
 </section>
 <section id="edge-angle-sign-convention">

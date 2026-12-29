@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spin monitor (SpinMonitor) &mdash; PASS 0.6.3 User Manual</title>
+  <title>Spin monitor (SpinMonitor) &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -147,6 +147,17 @@ spin tracking as described in <a class="reference internal" href="../spin_tracki
 command.</p>
 <section id="configuration">
 <h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading"></a></h2>
+<p>Place the monitor at injection (<code class="docutils literal notranslate"><span class="pre">S</span> <span class="pre">=</span> <span class="pre">0</span></code>) or at the exit of a transport
+element. At the same position the transport must execute before the monitor,
+including when using explicit <code class="docutils literal notranslate"><span class="pre">Order</span></code>. An entrance observation therefore
+uses the exit of the preceding transport or the injection plane. To observe
+at the end of an empty stretch, include the corresponding drift.
+Internal integration slices do not execute external monitors. Preflight
+rejects observations inside an unsplit element and at unreached positions.
+The path from injection to the monitor must be continuous. Each transport
+exit position must agree with the cumulative length within <span class="math notranslate nohighlight">\(10^{-6}\)</span> m.
+The monitor and its transport exit must share the same position key on the
+<span class="math notranslate nohighlight">\(10^{-10}\)</span> m ordering grid.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">PASS.para.schema.monitors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpinMonitorItem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">PASS.para.schema.sequence</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 
@@ -203,10 +214,17 @@ command.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">particle_ids</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Particle</span> <span class="pre">IDs</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[]</span></code></p></td>
-<td><p>Optional positive particle IDs (maximum 4096 entries); an empty list disables individual histories.</p></td>
+<td><p>Optional positive particle IDs (maximum 4096 entries). An empty list disables individual histories.</p></td>
 </tr>
 </tbody>
 </table>
+<p>Preflight warns about duplicate IDs and IDs above the total macroparticle
+count of the beam. A selected live particle is written once per sample.
+An ID outside the allocated range produces no particle rows.
+Rows follow the current order of particles within each bunch.
+On GPU, the monitor computes bunch statistics and selects particle IDs
+on the device. Only the summary and the selected live particle records
+are copied to the host for output.</p>
 </section>
 <section id="output-files">
 <h2>Output files<a class="headerlink" href="#output-files" title="Link to this heading"></a></h2>

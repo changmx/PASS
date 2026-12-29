@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Multipole &mdash; PASS 0.6.3 User Manual</title>
+  <title>Multipole &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -179,6 +179,11 @@
 </ul>
 </li>
 </ul>
+<p>Thin magnetic lenses check for positive forward momentum at entry and exit.
+For <span class="math notranslate nohighlight">\(r=1+\delta\)</span>, both <span class="math notranslate nohighlight">\(r&gt;0\)</span> and <span class="math notranslate nohighlight">\(p_s^2=r^2-p_x^2-p_y^2&gt;0\)</span>
+are required. Invalid particles are marked lost at the lens on the current
+turn, even with spin tracking disabled. This also applies to the thin
+SBend, quadrupole, sextupole, octupole and transverse solenoid overlays.</p>
 <p>The fields below configure <code class="docutils literal notranslate"><span class="pre">PASS.para.schema.elements.MultipoleItem</span></code>.
 The key in <code class="docutils literal notranslate"><span class="pre">Sequence.add(name,</span> <span class="pre">item)</span></code> supplies the element name; it is not a configuration-model field.</p>
 <section id="interface-parameters">

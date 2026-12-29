@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bump &mdash; PASS 0.6.3 User Manual</title>
+  <title>Bump &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -248,6 +248,14 @@ there is no separate particle or bunch arrival correction. The waveform’s
 <code class="docutils literal notranslate"><span class="pre">Time</span> <span class="pre">offset</span> <span class="pre">(s)</span></code> is added to the resulting query time. Thin Bump kicks keep
 <code class="docutils literal notranslate"><span class="pre">t0</span></code>, z and the total momentum deviation unchanged. Thick elements advance
 <code class="docutils literal notranslate"><span class="pre">t0</span></code> by each reference half-drift’s flight time.</p>
+<p>With <a class="reference internal" href="../spin_tracking.html"><span class="doc">Particle spin tracking</span></a> enabled, CPU and GPU apply a transverse magnetic
+dipole rotation at each kick center. The two signed waveform components
+form one magnetic impulse evaluated at the same time as the orbit kick.
+For an initially on-axis particle the spin rotates by
+<span class="math notranslate nohighlight">\((1+G\gamma)\,\Delta\theta\)</span> about the orbit rotation axis, where
+<span class="math notranslate nohighlight">\(\Delta\theta\)</span> is the actual deflection angle. A disabled Bump preserves
+spin. This ideal dipole has no spin fringe terms and does not support
+internal space charge during spin tracking.</p>
 <section id="transport-and-loss-handling">
 <h2>Transport and loss handling<a class="headerlink" href="#transport-and-loss-handling" title="Link to this heading"></a></h2>
 <p>For positive length, every slice consists of a half drift, the transverse kick
@@ -273,8 +281,9 @@ further drift. Particles violating them are marked lost and stop moving; a
 later opposing kick cannot restore them. These momentum checks are separate
 from aperture checks at SC nodes and the exit. CPU and GPU execution follow the same
 transport and observation sequence. Particle
-coordinates support float32 and float64; waveform times and interpolation use
-float64.</p>
+coordinates support float32 and float64. Waveform times and interpolation use
+float64. For float32 coordinates both the unrounded impulse and the stored
+coordinates must give a real positive longitudinal momentum, for either spin setting.</p>
 </section>
 <section id="waveform-boundaries">
 <h2>Waveform boundaries<a class="headerlink" href="#waveform-boundaries" title="Link to this heading"></a></h2>

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>四极铁（Quadrupole） &mdash; PASS 0.6.3 使用手册</title>
+  <title>四极铁（Quadrupole） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -85,9 +85,9 @@
 <li class="toctree-l3"><a class="reference internal" href="#id14">物理推导</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id16">色品效应</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id19">跟踪模型对比</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id25">应用场景</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id26">参考文献</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id27">元件内部空间电荷</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id26">应用场景</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id27">参考文献</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id28">元件内部空间电荷</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="sextupole.html">六极铁（Sextupole）</a></li>
@@ -871,9 +871,25 @@ P_T=\frac{\sqrt{1+\beta_0^2\delta(2+\delta)}-1}{\beta_0}.\]</div>
 </tbody>
 </table>
 <p>对纯 <span class="math notranslate nohighlight">\(K_1 + K_{1s}\)</span> （无高阶多极场），矩阵对任意切片长度 <span class="math notranslate nohighlight">\(\Delta s\)</span> 精确，单个矩阵段即可求解所用线性方程。场误差或内部空间电荷加入分裂作用后，仍应检查切片及作用节点的收敛。</p>
+<p>每个矩阵段的入口、中点和出口均须满足 <span class="math notranslate nohighlight">\(1+\delta&gt;0\)</span>，且
+<span class="math notranslate nohighlight">\(p_s^2=(1+\delta)^2-p_x^2-p_y^2\)</span> 必须为有限正数。
+不论是否开启自旋跟踪，PASS 都会将不满足条件的粒子标记为丢失。
+这些采样点用于检查近轴矩阵的适用范围，记录的失粒位置无法精确定位实际越界点。</p>
 </section>
 <section id="id23">
-<h3>MKM 的局限性<a class="headerlink" href="#id23" title="Link to this heading"></a></h3>
+<h3>MKM 主体的自旋进动<a class="headerlink" href="#id23" title="Link to this heading"></a></h3>
+<p>启用 <a class="reference internal" href="../spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 后，程序使用每个矩阵段入口、中点和出口的动量，
+依次处理前后两个半段。各半段的带符号横向场积分由归一化机械动量变化确定，
+以参考磁刚度为单位满足</p>
+<div class="math notranslate nohighlight">
+\[\frac{q}{P_0}\int (B_x,B_y)\,ds=(\Delta p_y,-\Delta p_x).\]</div>
+<p>每个半段按上述积分施加固定横向场方向的 Thomas–BMT 有限旋转，轨道仍由原整段
+矩阵推进。若矩阵轨道在一个平面内运动且磁场轴固定，该方法给出沿此轨道的自旋
+转角。两个平面同时运动时，磁场方向可能变化，依次绕不同轴的旋转通常不可交换。
+即使只有线性场，也应增加切片数检验自旋收敛性。场误差和边缘旋转仍分别处理。</p>
+</section>
+<section id="id24">
+<h3>MKM 的局限性<a class="headerlink" href="#id24" title="Link to this heading"></a></h3>
 <p>MKM 将运动学线性化： <span class="math notranslate nohighlight">\(x' = p_x / (1+\delta)\)</span> ，而非精确的 <span class="math notranslate nohighlight">\(x' = p_x / p_z\)</span> 。展开后：</p>
 <div class="math notranslate nohighlight">
 \[\frac{p_x}{p_z} = \frac{p_x}{1+\delta}\left(1 + \frac{p_x^2 + p_y^2}{2(1+\delta)^2} + \cdots\right)\]</div>
@@ -881,8 +897,8 @@ P_T=\frac{\sqrt{1+\beta_0^2\delta(2+\delta)}-1}{\beta_0}.\]</div>
 其有效聚焦强度仍含 <span class="math notranslate nohighlight">\(1/(1+\delta)\)</span>，因此不能据此断言所有高阶色品为零。
 研究大振幅非线性运动时，应同时检查模型近似和数值收敛；改变积分切片数不能补回模型中省略的项。</p>
 </section>
-<section id="id24">
-<h3>切片数与积分器建议<a class="headerlink" href="#id24" title="Link to this heading"></a></h3>
+<section id="id25">
+<h3>切片数与积分器建议<a class="headerlink" href="#id25" title="Link to this heading"></a></h3>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 25.0%" />
@@ -923,8 +939,8 @@ P_T=\frac{\sqrt{1+\beta_0^2\delta(2+\delta)}-1}{\beta_0}.\]</div>
 准直只移动磁场，孔径和 SC 边界保持在设计坐标系。</p>
 </section>
 </section>
-<section id="id25">
-<h2>应用场景<a class="headerlink" href="#id25" title="Link to this heading"></a></h2>
+<section id="id26">
+<h2>应用场景<a class="headerlink" href="#id26" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p><strong>线性聚焦</strong> ：在 FODO 结构中交替排列聚焦（F）和散焦（D）四极铁，实现束流的横向约束</p></li>
 <li><p><strong>色品校正</strong> ：利用四极铁的自然色品效应，通过调整六极铁补偿色品</p></li>
@@ -934,8 +950,8 @@ P_T=\frac{\sqrt{1+\beta_0^2\delta(2+\delta)}-1}{\beta_0}.\]</div>
 <li><p><strong>束流传输线</strong> ：在注入线和引出线中使用四极铁聚焦束流，控制束流包络</p></li>
 </ul>
 </section>
-<section id="id26">
-<h2>参考文献<a class="headerlink" href="#id26" title="Link to this heading"></a></h2>
+<section id="id27">
+<h2>参考文献<a class="headerlink" href="#id27" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p>Xsuite Physics Guide, Sec 1.10.3 (精确漂移), Sec 1.10.5 (四极铁)</p></li>
 <li><p>Xsuite 源码： <code class="docutils literal notranslate"><span class="pre">xtrack/beam_elements/elements_src/quadrupole.h</span></code> , <code class="docutils literal notranslate"><span class="pre">track_magnet.h</span></code> , <code class="docutils literal notranslate"><span class="pre">track_magnet_kick.h</span></code> , <code class="docutils literal notranslate"><span class="pre">track_magnet_drift.h</span></code></p></li>
@@ -943,8 +959,8 @@ P_T=\frac{\sqrt{1+\beta_0^2\delta(2+\delta)}-1}{\beta_0}.\]</div>
 <li><p>MAD-X 物理手册：四极磁场与线性传输</p></li>
 </ul>
 </section>
-<section id="id27">
-<h2>元件内部空间电荷<a class="headerlink" href="#id27" title="Link to this heading"></a></h2>
+<section id="id28">
+<h2>元件内部空间电荷<a class="headerlink" href="#id28" title="Link to this heading"></a></h2>
 <p>正长度元件可设置 <code class="docutils literal notranslate"><span class="pre">space_charge</span></code> （JSON <code class="docutils literal notranslate"><span class="pre">Space</span> <span class="pre">charge</span></code>）为
 <code class="docutils literal notranslate"><span class="pre">ElementSpaceCharge</span></code> 对象。<code class="docutils literal notranslate"><span class="pre">Num</span> <span class="pre">slices</span></code> 控制外场传输，
 <code class="docutils literal notranslate"><span class="pre">Space</span> <span class="pre">charge.Num</span> <span class="pre">kicks</span></code> 控制 SC 积分。调度规则、共享资源、

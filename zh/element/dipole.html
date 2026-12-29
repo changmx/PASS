@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>弯转磁铁（Dipole / SBend） &mdash; PASS 0.6.3 使用手册</title>
+  <title>弯转磁铁（Dipole / SBend） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -85,9 +85,9 @@
 <li class="toctree-l3"><a class="reference internal" href="#yrotation">入口边缘：YRotation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#fringe-field">入口边缘：边缘场（Fringe Field）</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#wedge">入口边缘：Wedge（边缘角）</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id27">边缘角正负号定义</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id28">参考文献</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id29">元件内部空间电荷</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id28">边缘角正负号定义</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id29">参考文献</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id30">元件内部空间电荷</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="quadrupole.html">四极铁（Quadrupole）</a></li>
@@ -311,6 +311,38 @@
 </table>
 <p>绝对正、斜多极场误差与静态 DX/DY/DPSI 准直误差使用公共 <a class="reference internal" href="error.html#zh-error"><span class="std std-ref">元件误差</span></a> 接口。
 准直只移动磁场，孔径和 SC 边界保持在设计坐标系。</p>
+<p>启用 <a class="reference internal" href="../spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 后，有限长度 SBend 将绝对多极场误差视为
+沿主体分布的场。<code class="docutils literal notranslate"><span class="pre">hard-edge</span></code> 模型在入口映射之后、出口映射之前，
+分别在主体的局部坐标系中施加一次由误差场产生的纵向场冲量。
+记积分误差为 <span class="math notranslate nohighlight">\(E_n = \Delta K_n L + i\Delta K_{sn} L\)</span> ，
+令 <span class="math notranslate nohighlight">\(w=x+iy\)</span> ，带符号的归一化纵向场积分为</p>
+<div class="math notranslate nohighlight">
+\[\pm\operatorname{Im}\sum_n \frac{E_n w^{n+1}}{L(n+1)!},\]</div>
+<p>其中入口取正号，出口取负号。主场有自身的端面映射。
+<code class="docutils literal notranslate"><span class="pre">body-only</span></code> 省略自旋边缘项，仍保留坐标系旋转。</p>
+<p>在 RKR 模型中，两次误差场踢转之间的竖直主场保持 <span class="math notranslate nohighlight">\(p_y\)</span> 和动量大小不变。
+对于纵向动量为正的粒子，在带符号的步长 <span class="math notranslate nohighlight">\(\Delta s\)</span> 内，
+局部动量方向变化量和实验室系中绕竖直轴的转角分别为</p>
+<div class="math notranslate nohighlight">
+\[\Delta\alpha = 2\operatorname{atan2}\!\left(
+   p_{x,f}-p_{x,i},\,p_{s,i}+p_{s,f}\right),\qquad
+\phi = \Delta\alpha - h\Delta s .\]</div>
+<p>恒定磁场的 BMT 解使用实验室系转角 <span class="math notranslate nohighlight">\(\phi\)</span> ，在出口转回局部坐标系。
+所用动量已包含弱聚焦效应。无误差场时一次计算整个主体，有误差场时
+分别计算每次误差场踢转前后的主场进动，包括 Yoshida 负长度子步。
+这样可避免对两个很大的 <span class="math notranslate nohighlight">\(z\)</span> 值做差。</p>
+<p>在同一踢转中心，弱聚焦和多极场误差的动量增量可在位置不变时相加，
+相应的自旋旋转一般不可交换。计算自旋时，将弱聚焦动量增量
+<span class="math notranslate nohighlight">\(\Delta p_x=-k_0 h x\,\Delta s\)</span> 平分到相邻的两段主场中。
+误差场位于两段之间，按其自身踢转的中点动量计算自旋进动。
+这种对称顺序保持原有轨道映射，并允许光滑场中的 Yoshida 积分达到四阶自旋收敛。
+误差场系数按单位设计长度的动量踢处理，不额外乘以 <span class="math notranslate nohighlight">\(1+h x\)</span>。</p>
+<p>在 DKD 模型中，每个带符号的踢转子步都在同一位置合并主场和多极误差场。
+按总动量增量的中点计算一次 BMT 旋转，其中水平动量增量包含曲率项。
+这样即使存在斜多极误差场，自旋更新也保持对称。轨道踢转顺序保持不变。</p>
+<p>自旋相位仍受轨道精度影响。应在目标跟踪圈数下增加 <code class="docutils literal notranslate"><span class="pre">Num</span> <span class="pre">slices</span></code> ，
+同时检查轨道和自旋相位的收敛性。DKD 模型采用单独的踢转近似，
+离轴时可能残留相位偏差。仅凭自旋模长守恒无法判断相位精度。</p>
 </section>
 <section id="id3">
 <h3>扩展参数（预留）<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
@@ -552,7 +584,7 @@ Wedge(-e2, K0)   →  Fringe Field  →  YRotation(-e2)
 <ul class="simple">
 <li><p>当 <span class="math notranslate nohighlight">\(e_1 = 0\)</span> 时，YRotation 和 Wedge 均跳过（无边缘角效应）</p></li>
 <li><p>当 <code class="docutils literal notranslate"><span class="pre">fint</span></code> = 0 或 <code class="docutils literal notranslate"><span class="pre">hgap</span></code> = 0 时，有限间隙项消失；只要 <span class="math notranslate nohighlight">\(K_0 \ne 0\)</span>，仍执行几何非线性边缘映射。</p></li>
-<li><p>当 <span class="math notranslate nohighlight">\(K_0 = 0\)</span> 时，Fringe 和 Wedge 均跳过</p></li>
+<li><p>当 <span class="math notranslate nohighlight">\(K_0 = 0\)</span> 时，主场 Fringe 消失，Wedge 与端面坐标旋转相互抵消。</p></li>
 <li><p>入口和出口的执行顺序互为镜像</p></li>
 <li><p><strong>出口处</strong>，边缘场由上升变为下降，因此 Fringe 使用 <span class="math notranslate nohighlight">\(-K_0\)</span>；Wedge 仍在同一均匀磁场中旋转，保留 <span class="math notranslate nohighlight">\(K_0\)</span>。</p></li>
 </ul>
@@ -1094,56 +1126,32 @@ hgap = 半气隙
 <p>不要将 <span class="math notranslate nohighlight">\(\Delta\ell\)</span> 直接加到 <span class="math notranslate nohighlight">\(\zeta\)</span> 上。 <span class="math notranslate nohighlight">\(\Delta\ell\)</span> 是路径长度， <span class="math notranslate nohighlight">\(\zeta\)</span> 是时间相关坐标，两者通过 <span class="math notranslate nohighlight">\(-\Delta\ell/\text{rvv}\)</span> 联系。</p>
 </div>
 </section>
-<section id="arcsin-clip">
-<h3>arcsin 的 clip 处理<a class="headerlink" href="#arcsin-clip" title="Link to this heading"></a></h3>
-<p>Wedge 中 <span class="math notranslate nohighlight">\(D\)</span> 的计算用到 <span class="math notranslate nohighlight">\(\arcsin\)</span> ：</p>
-<div class="math notranslate nohighlight">
-\[D = \arcsin(A \cdot p_x) - \arcsin(A \cdot p_x')\]</div>
-<p>其中 <span class="math notranslate nohighlight">\(A = 1/\sqrt{(1+\delta)^2 - p_y^2}\)</span> 。理论上 <span class="math notranslate nohighlight">\(|A \cdot p_x| \leq 1\)</span> （因为 <span class="math notranslate nohighlight">\(|p_x| \leq \sqrt{(1+\delta)^2 - p_y^2}\)</span> ），但 <strong>浮点误差</strong> 可能导致 <span class="math notranslate nohighlight">\(A \cdot p_x = 1.0000000001\)</span> ，此时 Python 的 <code class="docutils literal notranslate"><span class="pre">np.arcsin</span></code> 返回 NaN 并触发 RuntimeWarning。</p>
-<p>代码中使用 <code class="docutils literal notranslate"><span class="pre">np.clip</span></code> 将参数限制在 <span class="math notranslate nohighlight">\([-1, 1]\)</span> 范围内：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">arg_px</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">arg_px</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-<span class="n">arg_new_px</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">arg_new_px</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>裁剪用于避免边界附近的浮点舍入使反正弦参数超出定义域。</p>
-</section>
-<section id="k0-0-wedge-yrotation">
-<h3>K0=0 时 Wedge 退化为 YRotation 的证明<a class="headerlink" href="#k0-0-wedge-yrotation" title="Link to this heading"></a></h3>
-<p><strong>Wedge 的</strong> <span class="math notranslate nohighlight">\(p_x'\)</span> <strong>公式</strong> ：</p>
-<div class="math notranslate nohighlight">
-\[p_x' = p_x \cos\theta + (p_z - b_1 x) \sin\theta\]</div>
-<p>令 <span class="math notranslate nohighlight">\(b_1 = K_0 \chi \to 0\)</span> ：</p>
-<div class="math notranslate nohighlight">
-\[p_x' = p_x \cos\theta + p_z \sin\theta\]</div>
-<p>YRotation 的 <span class="math notranslate nohighlight">\(p_x'\)</span> 公式为 <span class="math notranslate nohighlight">\(p_x' = \cos\alpha \cdot p_x - \sin\alpha \cdot p_z\)</span> 。令 <span class="math notranslate nohighlight">\(\alpha = -\theta\)</span> ：</p>
-<div class="math notranslate nohighlight">
-\[p_x' = \cos\theta \cdot p_x + \sin\theta \cdot p_z\]</div>
-<p>动量公式一致。</p>
-<p><strong>位置</strong> <span class="math notranslate nohighlight">\(x'\)</span> ：</p>
-<p>令 <span class="math notranslate nohighlight">\(b_1 = 0\)</span> ， Wedge 的 <span class="math notranslate nohighlight">\(x'\)</span> 化简为：</p>
-<div class="math notranslate nohighlight">
-\[x' = x \cos\theta + \frac{2 x \sin\theta \cdot p_x'}{p_z' + p_z \cos\theta - p_x \sin\theta}\]</div>
-<p>利用旋转正交性 <span class="math notranslate nohighlight">\(p_z' = p_x \sin\theta + p_z \cos\theta\)</span> ，分母变为 <span class="math notranslate nohighlight">\(2 p_z \cos\theta\)</span> ，最终得到：</p>
-<div class="math notranslate nohighlight">
-\[x' = \frac{x \cdot p_z}{p_z'} = \frac{x \cdot p_z}{p_x \sin\theta + p_z \cos\theta}\]</div>
-<p>与 YRotation 的位置公式一致。</p>
-<p><strong>y 和</strong> <span class="math notranslate nohighlight">\(\zeta\)</span> ：</p>
-<p>当 <span class="math notranslate nohighlight">\(b_1 \to 0\)</span> 时， <span class="math notranslate nohighlight">\(D \to 0\)</span> ， <span class="math notranslate nohighlight">\(\theta + D \to \theta\)</span> ，所以 <span class="math notranslate nohighlight">\(\Delta y = p_y \theta / b_1 \to \infty\)</span> 。</p>
-<p>这意味着 <span class="math notranslate nohighlight">\(y\)</span> 和 <span class="math notranslate nohighlight">\(\zeta\)</span> 的公式在 <span class="math notranslate nohighlight">\(b_1 \to 0\)</span> 时发散。因此 Wedge 的 <span class="math notranslate nohighlight">\(b_1 = 0\)</span> 极限不是连续的——当 <span class="math notranslate nohighlight">\(|b_1| &lt; \epsilon\)</span> 时，代码直接跳转到 YRotation 分支：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">b1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">const</span><span class="o">.</span><span class="n">eps</span><span class="p">:</span>
-    <span class="c1"># 直接调用 YRotation，跳过含 1/b1 的计算</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">_y_rotation_cpu</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">px</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">py</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">dp</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">theta</span><span class="p">,</span> <span class="n">beta0</span><span class="p">)</span>
-    <span class="k">return</span>
-</pre></div>
-</div>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Wedge 在 <span class="math notranslate nohighlight">\(b_1 = 0\)</span> 时通过 <strong>代码分支结构</strong> 退化为 YRotation。动量和位置的公式在 <span class="math notranslate nohighlight">\(b_1 \to 0\)</span> 极限下一致，但 <span class="math notranslate nohighlight">\(y\)</span> 和 <span class="math notranslate nohighlight">\(\zeta\)</span> 含有 <span class="math notranslate nohighlight">\(1/b_1\)</span> 因子，极限不连续，必须用分支处理。</p>
-</div>
-</section>
-</section>
 <section id="id27">
-<h2>边缘角正负号定义<a class="headerlink" href="#id27" title="Link to this heading"></a></h2>
+<h3>弱场下的 Wedge 与零场极限<a class="headerlink" href="#id27" title="Link to this heading"></a></h3>
+<p>对于在两个坐标系中均向前运动的粒子，令 <span class="math notranslate nohighlight">\(\alpha=\arcsin(Ap_x)\)</span> 、
+<span class="math notranslate nohighlight">\(\alpha'=\arcsin(Ap_x')\)</span> 。场引起的转角为
+<span class="math notranslate nohighlight">\(\theta+D=\alpha+\theta-\alpha'\)</span> 。由半角恒等式得到</p>
+<div class="math notranslate nohighlight">
+\[\tan\frac{\theta+D}{2}
+= \frac{\sin(\alpha+\theta)-\sin\alpha'}{\cos(\alpha+\theta)+\cos\alpha'}
+= \frac{b_1 x \sin\theta}{p_z\cos\theta-p_x\sin\theta+p_z'}.\]</div>
+<p>CPU 和 GPU 均用 <code class="docutils literal notranslate"><span class="pre">atan2</span></code> 计算此角，避免弱场下相近角度相减造成精度损失。
+当 <span class="math notranslate nohighlight">\(b_1\to0\)</span> 时，<span class="math notranslate nohighlight">\(D\to-\theta\)</span> ，映射连续。
+零场下 <span class="math notranslate nohighlight">\(p_z'=p_z\cos\theta-p_x\sin\theta&gt;0\)</span> ，因此</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\begin{aligned}
+p_x' &amp;= p_x\cos\theta+p_z\sin\theta, &amp;
+x' &amp;= x p_z/p_z',\\
+\Delta y &amp;= p_y x\sin\theta/p_z', &amp;
+\Delta\ell &amp;= (1+\delta)x\sin\theta/p_z'.
+\end{aligned}\end{split}\]</div>
+<p>当 <span class="math notranslate nohighlight">\(|b_1|&lt;\epsilon\)</span> 时，程序直接调用等价的
+<span class="math notranslate nohighlight">\(\mathrm{YRotation}(-\theta)\)</span> 。无场时该映射与端面坐标旋转相互抵消，
+轨道和自旋均不受端面角影响。</p>
+</section>
+</section>
+<section id="id28">
+<h2>边缘角正负号定义<a class="headerlink" href="#id28" title="Link to this heading"></a></h2>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>e1 &gt; 0 (聚焦):
 
                   端面法线
@@ -1210,8 +1218,8 @@ e1 &lt; 0 (散焦):
 </tbody>
 </table>
 </section>
-<section id="id28">
-<h2>参考文献<a class="headerlink" href="#id28" title="Link to this heading"></a></h2>
+<section id="id29">
+<h2>参考文献<a class="headerlink" href="#id29" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p>Xsuite Physics Guide, Sec 1.10.3 (精确弯铁), Sec 1.10.9 (边缘场), Sec 1.10.10 (楔形), Sec 1.10.12 (四极楔形修正)</p></li>
 <li><p>Forest, E. et al., “Edge Focusing Effects in Sector Bending Magnets”</p></li>
@@ -1219,8 +1227,8 @@ e1 &lt; 0 (散焦):
 <li><p>MAD-NG fringe field implementation: <a class="reference external" href="https://github.com/MethodicalAcceleratorDesign/MAD">https://github.com/MethodicalAcceleratorDesign/MAD</a></p></li>
 </ul>
 </section>
-<section id="id29">
-<h2>元件内部空间电荷<a class="headerlink" href="#id29" title="Link to this heading"></a></h2>
+<section id="id30">
+<h2>元件内部空间电荷<a class="headerlink" href="#id30" title="Link to this heading"></a></h2>
 <p>正长度元件可设置 <code class="docutils literal notranslate"><span class="pre">space_charge</span></code> （JSON <code class="docutils literal notranslate"><span class="pre">Space</span> <span class="pre">charge</span></code>）为
 <code class="docutils literal notranslate"><span class="pre">ElementSpaceCharge</span></code> 对象。<code class="docutils literal notranslate"><span class="pre">Num</span> <span class="pre">slices</span></code> 控制外场传输，
 <code class="docutils literal notranslate"><span class="pre">Space</span> <span class="pre">charge.Num</span> <span class="pre">kicks</span></code> 控制 SC 积分。调度规则、共享资源、

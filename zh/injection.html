@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>注入与粒子生成（Injection） &mdash; PASS 0.6.3 使用手册</title>
+  <title>注入与粒子生成（Injection） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -776,7 +776,9 @@ RF 另行计入电荷符号，因此物理能量增量采用带符号的系数 <
 \[z_i=\beta_b c(T_b-t_i),\qquad t_i=T_b-\frac{z_i}{\beta_b c}.\]</div>
 <p>z 为正表示早到。理想参考粒子不等于自动重新居中的束团质心，也不保证是稳定的
 RF 同步粒子。不保存粒子级或束团级到达修正状态。六维粒子坐标保持配置的存储精度，
-时间和 RF 中间量使用 float64。局部相位约化不回写 <code class="docutils literal notranslate"><span class="pre">p.z</span></code>。</p>
+PASS 精确累加各元件以 float64 计算的飞行时间，读取 <code class="docutils literal notranslate"><span class="pre">bunch.t0</span></code> 时才将总和
+舍入为以秒为单位的 float64 数值。这样可以避免逐次加法的舍入误差使参考粒子
+的通过时刻跨过波形时间窗边界。时间窗仍按配置的端点生效。局部相位约化不回写 <code class="docutils literal notranslate"><span class="pre">p.z</span></code>。</p>
 <section id="id11">
 <h3>参考变换<a class="headerlink" href="#id11" title="Link to this heading"></a></h3>
 <p>同一物理位置的纯参考变换保持到达时间和机械动量：</p>

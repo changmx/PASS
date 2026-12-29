@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Particle spin tracking &mdash; PASS 0.6.3 User Manual</title>
+  <title>Particle spin tracking &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -195,6 +195,11 @@ and positrons. Supply a finite, physically appropriate <code class="docutils lit
 charge states. For spin-1 particles only vector polarization is tracked; tensor
 polarization is not included. Spin components use double precision even when
 the six orbital coordinates use <code class="docutils literal notranslate"><span class="pre">float32</span></code>.</p>
+<p>The built-in bare nuclear anomalies follow
+<a class="reference external" href="https://physics.nist.gov/cuu/Constants/Table/allascii.txt">NIST CODATA 2022</a>.
+For magnetic moment <span class="math notranslate nohighlight">\(\mu\)</span>, mass <span class="math notranslate nohighlight">\(m\)</span>, charge <span class="math notranslate nohighlight">\(Ze\)</span> and
+spin quantum number <span class="math notranslate nohighlight">\(I\)</span>, use
+<span class="math notranslate nohighlight">\(G=(\mu/\mu_N)(m/m_p)/(2ZI)-1\)</span>.</p>
 </section>
 <section id="physical-model">
 <h2>Physical model<a class="headerlink" href="#physical-model" title="Link to this heading"></a></h2>
@@ -223,6 +228,11 @@ implemented hard-edge spin terms use the corresponding native orbit steps.</p></
 on-axis particle the rotation about s is <span class="math notranslate nohighlight">\(-(1+G)k_s L\)</span>.
 See <a class="reference internal" href="element/solenoid.html"><span class="doc">Solenoid</span></a> for fixed physical field and normalized-strength
 inputs and the supported fringe approximation.</p></li>
+<li><p><a class="reference internal" href="element/exciter.html"><span class="doc">Exciter</span></a> uses the electric term for a transverse plate kick.
+<a class="reference internal" href="element/ac_dipole.html"><span class="doc">ACDipole</span></a>, <a class="reference internal" href="element/kicker.html"><span class="doc">Kicker</span></a> and <a class="reference internal" href="element/bump.html"><span class="doc">Bump</span></a> use
+magnetic fields. Each uses the signed impulse sampled by the orbital map.
+A thin pure dipole uses the analytic fixed-axis magnetic solution in the
+frame rotating with the momentum. Higher multipoles use the kick midpoint.</p></li>
 <li><p>The RF kick integrates the pure longitudinal electric-field spin term using
 the same physical momentum-energy change and arrival time as the native
 cavity map; it is not a three-dimensional cavity-field calculation.</p></li>
@@ -291,10 +301,12 @@ omit the spin configuration or set its Enabled field to false.</p>
 <h2>Supported models and validation<a class="headerlink" href="#supported-models-and-validation" title="Link to this heading"></a></h2>
 <p>Use this feature for single-beam tracking through supported element maps.
 The CPU implementation supports Injection, Drift, Marker, SBend, Quadrupole,
-Sextupole, Octupole, Multipole, Solenoid, RFCavity, the permitted bunch sorting
+Sextupole, Octupole, Multipole, Solenoid, RFCavity, Exciter, ACDipole,
+Kicker, Bump, the permitted bunch sorting
 or slicing commands, and the supported monitor types. GPU spin tracking
 supports Injection, Drift, Marker, SBend, Quadrupole, Sextupole, Octupole,
-Multipole, pure aligned uniform-field Solenoid, RFCavity and SpinMonitor.
+Multipole, pure aligned uniform-field Solenoid, RFCavity, Exciter, ACDipole,
+Kicker, Bump and SpinMonitor.
 For the GPU solenoid, multipole overlays, field/alignment errors and internal
 space charge are not supported. A physical-field solenoid on GPU also requires
 a pure aligned field even with spin disabled.</p>
@@ -309,7 +321,11 @@ field maps or a hardware spin-control system.</p>
 coordinates. Check orbital agreement with spin disabled, the on-axis
 analytical bend/solenoid rotations, spin norms, and convergence under orbit
 slice refinement. Use double-precision orbital coordinates for quantitative
-many-turn spin studies and resolve relevant resonances with sufficient steps.</p>
+many-turn spin studies and resolve relevant resonances with sufficient steps.
+Compare accumulated phase as well as norm. A norm-preserving rotation can
+still have a phase error. Place SpinMonitor at a tracked boundary. The orbit
+map determines losses independently for each particle. A nonfinite spin on a
+surviving particle raises an error at monitoring or run completion.</p>
 </section>
 </section>
 

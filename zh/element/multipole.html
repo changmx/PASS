@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>多极铁（Multipole） &mdash; PASS 0.6.3 使用手册</title>
+  <title>多极铁（Multipole） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -178,6 +178,10 @@
 </ul>
 </li>
 </ul>
+<p>薄磁铁在入口和出口检查粒子是否具有正向纵向动量。
+记 <span class="math notranslate nohighlight">\(r=1+\delta\)</span>，要求 <span class="math notranslate nohighlight">\(r&gt;0\)</span> 且 <span class="math notranslate nohighlight">\(p_s^2=r^2-p_x^2-p_y^2&gt;0\)</span>。
+不符合条件的粒子在当前圈的薄磁铁位置标记为丢失。关闭自旋追踪时也执行此检查。
+薄 SBend、四极铁、六极铁、八极铁及薄螺线管所叠加的横向多极场采用同一规则。</p>
 <p>以下接口中的字段用于 <code class="docutils literal notranslate"><span class="pre">PASS.para.schema.elements.MultipoleItem</span></code> 配置类；
 元件名称由 <code class="docutils literal notranslate"><span class="pre">Sequence.add(name,</span> <span class="pre">item)</span></code> 的序列键给出，不是配置类字段。</p>
 <section id="id1">

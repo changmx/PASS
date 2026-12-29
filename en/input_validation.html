@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JSON input validation &mdash; PASS 0.6.3 User Manual</title>
+  <title>JSON input validation &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -182,9 +182,29 @@ momentum/energy offsets. All nonempty bunches in one beam must have equal
 <code class="docutils literal notranslate"><span class="pre">Number</span> <span class="pre">of</span> <span class="pre">Real</span> <span class="pre">Particles</span> <span class="pre">/</span> <span class="pre">Number</span> <span class="pre">of</span> <span class="pre">Macro</span> <span class="pre">Particles</span></code> ratios. Empty bunches
 inherit this fixed weight. RF harmonics remain
 independent of the bunch-grouping harmonic.</p></li>
+<li><p>An enabled RFCavity, thin magnet or thin drive inside an unsplit transport
+element, or ordered before transport to the same exit, produces a warning
+in orbit-only runs and an error with spin tracking. Split the transport
+at the kick or set <code class="docutils literal notranslate"><span class="pre">Order</span></code> so the incoming element runs first. PASS does
+not split or reorder the elements automatically.</p></li>
+<li><p>The same rule applies to SortBunch and any ReorganizeBunch scheduled during
+the run. Their default priority precedes transport at the same position.
+At a drift exit, for example, give the drift a lower <code class="docutils literal notranslate"><span class="pre">Order</span></code> than the
+grouping command so that the clock and the bucket assignment refer to the
+same position. Give every command at that position a distinct integer order.</p></li>
 <li><p>Spin configuration, supported particle species/anomaly, element and backend
 compatibility, and SpinMonitor requirements when <a class="reference internal" href="spin_tracking.html"><span class="doc">Particle spin tracking</span></a> is enabled.
-Solenoid fixed-field inputs must be mutually exclusive and require positive length.</p></li>
+Only one beam input is allowed, with one or more bunches. Preflight checks
+that each <a class="reference internal" href="monitor/spinmonitor.html"><span class="doc">Spin monitor (SpinMonitor)</span></a> samples a reached transport boundary.
+Active thin kicks, including RF cavities, must also sample a reached boundary.
+Up to each of these sampling points, every transport exit must agree with
+the cumulative transported length from injection within an absolute
+tolerance of <span class="math notranslate nohighlight">\(10^{-6}\)</span> m. The shared position key for command ordering
+and matching an exit to a sample uses a <span class="math notranslate nohighlight">\(10^{-10}\)</span> m grid.
+Duplicate and out-of-range particle IDs produce warnings.
+Solenoid fixed-field inputs must be mutually exclusive and require positive length.
+On GPU, either spin tracking or a fixed physical solenoid field requires a pure
+aligned uniform solenoid without internal space charge.</p></li>
 <li><p>Manual particle row shape and momentum domain. With injection window <code class="docutils literal notranslate"><span class="pre">T</span></code> and
 interval <code class="docutils literal notranslate"><span class="pre">I</span></code>, the event count is <span class="math notranslate nohighlight">\(M=\lceil T/I\rceil\)</span>; the first block has
 <span class="math notranslate nohighlight">\(\lfloor N/M\rfloor + N\bmod M\)</span> particles. Manual coordinates replace

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ACDipole &mdash; PASS 0.6.3 使用手册</title>
+  <title>ACDipole &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -93,6 +93,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#cpu">CPU 分块大小</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id5">固定频率光学测量示例</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#mad-x">与 MAD-X 的比较</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id6">自旋追踪</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="rfcavity.html">射频腔（RFCavity）</a></li>
@@ -412,6 +413,16 @@ PASS 默认使用各粒子的实际物理到达时刻（<code class="docutils li
 MAD-X <code class="docutils literal notranslate"><span class="pre">PTC</span></code> 的 AC dipole 约定不同，不属于上述 <code class="docutils literal notranslate"><span class="pre">TRACK</span></code> 对应关系。</p>
 <p>逐圈幅度升降参数及 <code class="docutils literal notranslate"><span class="pre">TRACK</span></code> 与 <code class="docutils literal notranslate"><span class="pre">PTC</span></code> 的差异见
 <a class="reference external" href="https://github.com/MethodicalAcceleratorDesign/MAD-X-User-Manual/blob/master/elements.tex">MAD-X AC dipole 手册源码</a>。</p>
+</section>
+<section id="id6">
+<h2>自旋追踪<a class="headerlink" href="#id6" title="Link to this heading"></a></h2>
+<p>启用 <a class="reference internal" href="../spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 后，带符号的波形采样值给出薄偶极磁场冲量。
+自旋映射在随粒子动量旋转的坐标系内积分固定场轴的磁场。
+对于轴上水平踢，自旋绕 y 轴的转角为
+<span class="math notranslate nohighlight">\((1+G\gamma)\arcsin[\Delta p_x/(1+\delta)]\)</span>。
+竖直正向踢对应绕负 x 轴旋转。相位、振幅和采样时刻均沿用轨道设置。
+无论是否启用自旋，入口与出口纵向动量均须为正实数。出口同时检查舍入前的踢后动量
+和储存后的坐标，任一条件不满足即在此处记录失粒。</p>
 </section>
 </section>
 

@@ -121,6 +121,60 @@ Absolute normal/skew field errors and static DX/DY/DPSI alignment use the
 common :ref:`en-error` interface. Alignment moves only the magnetic field;
 apertures and SC boundaries remain in the design frame.
 
+With :doc:`../spin_tracking` enabled, a positive-length SBend treats its
+absolute multipole errors as a field distributed over the body. The
+``hard-edge`` model adds the corresponding longitudinal field impulse once
+after the entrance map and once before the exit map, in the body's local
+axes. For integrated errors :math:`E_n = \Delta K_n L + i\Delta K_{sn} L`
+and :math:`w=x+iy`, the signed normalized longitudinal field integral is
+
+.. math::
+
+   \pm\operatorname{Im}\sum_n \frac{E_n w^{n+1}}{L(n+1)!},
+
+with a positive sign at entrance and a negative sign at exit. The main
+field has its own end-face map. ``body-only`` drops the spin fringe terms
+while retaining the frame rotations.
+
+For RKR, the vertical main field conserves :math:`p_y` and the momentum
+magnitude between error kicks. With positive longitudinal momenta,
+the local change of direction and the laboratory rotation about the
+vertical axis over a signed step :math:`\Delta s` are
+
+.. math::
+
+   \Delta\alpha = 2\operatorname{atan2}\!\left(
+      p_{x,f}-p_{x,i},\,p_{s,i}+p_{s,f}\right),\qquad
+   \phi = \Delta\alpha - h\Delta s .
+
+The constant-field BMT solution uses :math:`\phi` in the laboratory and
+returns to the local axes at the exit. The tracked momenta include weak
+focusing. With no errors the calculation covers the entire body. Otherwise
+it runs on either side of each error kick, including negative Yoshida
+substeps. This avoids subtracting two large values of :math:`z`.
+
+At a shared kick center, the weak-focusing and multipole momentum increments
+add at fixed position. The corresponding spin rotations generally do not
+commute. For spin sampling, half of the weak-focusing kick
+:math:`\Delta p_x=-k_0 h x\,\Delta s` belongs to each adjacent main-field
+segment. The error field then acts between them, at its own midpoint
+momentum. This symmetric ordering preserves the orbital map and permits
+fourth-order spin convergence with Yoshida integration for smooth fields.
+Error coefficients specify the momentum kick per unit design length,
+without an additional :math:`1+h x` factor.
+
+For DKD, each signed kick combines the main field and the multipole errors
+at the same position. The spin update uses one BMT rotation evaluated at the
+midpoint of the total momentum change, including the curvature term in
+the horizontal momentum. This keeps the spin step symmetric even for a
+skew error field. The orbital kicks retain their original order.
+
+The phase still depends on the accuracy of the orbit. Check convergence
+of both by increasing ``Num slices`` over the intended number of turns.
+The DKD model uses a separate kick approximation that can retain a phase
+bias off axis. Conservation of the spin norm alone cannot establish phase
+accuracy.
+
 Extended Parameters (Reserved)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -377,7 +431,7 @@ operation: each element then executes its own entrance and exit maps.
 
   - When :math:`e_1 = 0`, both YRotation and Wedge are skipped (no edge angle effect)
   - When ``fint`` = 0 or ``hgap`` = 0, the finite-gap terms vanish; the geometric nonlinear fringe map remains when :math:`K_0 \ne 0`.
-  - When :math:`K_0 = 0`, both Fringe and Wedge are skipped
+  - When :math:`K_0 = 0`, the main fringe vanishes and Wedge cancels the face rotation.
   - The execution order of entrance and exit are mirror images of each other
   - **At the exit**, the fringe map uses :math:`-K_0` because the field transition reverses from rising to falling. The wedge retains :math:`K_0` because it rotates through the same uniform field.
 
@@ -1167,82 +1221,38 @@ Equation Eq. 1.201 gives the **path length** :math:`\Delta\ell`, while the code 
   Do not add :math:`\Delta\ell` directly to :math:`\zeta`. :math:`\Delta\ell` is path length, :math:`\zeta` is a time-related coordinate, and the two are related through :math:`-\Delta\ell/\text{rvv}`.
 
 
-arcsin Clipping
-~~~~~~~~~~~~~~~
+Weak-field wedge and zero-field limit
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The computation of :math:`D` in Wedge uses :math:`\arcsin`:
-
-.. math::
-
-  D = \arcsin(A \cdot p_x) - \arcsin(A \cdot p_x')
-
-where :math:`A = 1/\sqrt{(1+\delta)^2 - p_y^2}`. Theoretically :math:`|A \cdot p_x| \leq 1` (because :math:`|p_x| \leq \sqrt{(1+\delta)^2 - p_y^2}`), but **floating-point errors** may cause :math:`A \cdot p_x = 1.0000000001`, in which case Python's ``np.arcsin`` returns NaN and triggers a RuntimeWarning.
-
-The code uses ``np.clip`` to limit the argument to the :math:`[-1, 1]` range:
-
-.. code-block:: python
-
-  arg_px = np.clip(arg_px, -1.0, 1.0)
-  arg_new_px = np.clip(arg_new_px, -1.0, 1.0)
-
-Clipping protects the inverse sine against roundoff near its domain boundary.
-
-
-Proof That Wedge Degenerates to YRotation When K0=0
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Wedge's** :math:`p_x'` **formula**:
+For forward motion in both frames, let :math:`\alpha=\arcsin(Ap_x)`
+and :math:`\alpha'=\arcsin(Ap_x')`. The field contribution to the
+angle is :math:`\theta+D=\alpha+\theta-\alpha'`. The half-angle identity
+gives
 
 .. math::
 
-  p_x' = p_x \cos\theta + (p_z - b_1 x) \sin\theta
+   \tan\frac{\theta+D}{2}
+   = \frac{\sin(\alpha+\theta)-\sin\alpha'}{\cos(\alpha+\theta)+\cos\alpha'}
+   = \frac{b_1 x \sin\theta}{p_z\cos\theta-p_x\sin\theta+p_z'}.
 
-Setting :math:`b_1 = K_0 \chi \to 0`:
-
-.. math::
-
-  p_x' = p_x \cos\theta + p_z \sin\theta
-
-YRotation's :math:`p_x'` formula is :math:`p_x' = \cos\alpha \cdot p_x - \sin\alpha \cdot p_z`. Setting :math:`\alpha = -\theta`:
-
-.. math::
-
-  p_x' = \cos\theta \cdot p_x + \sin\theta \cdot p_z
-
-The momentum formulas are consistent.
-
-**Position** :math:`x'`:
-
-Setting :math:`b_1 = 0`, Wedge's :math:`x'` simplifies to:
+Both CPU and GPU evaluate this angle with ``atan2`` to avoid cancellation
+of nearly equal angles at weak field. In the limit :math:`b_1\to0`,
+:math:`D\to-\theta` and the map is continuous. Writing
+:math:`p_z'=p_z\cos\theta-p_x\sin\theta>0` at zero field gives
 
 .. math::
 
-  x' = x \cos\theta + \frac{2 x \sin\theta \cdot p_x'}{p_z' + p_z \cos\theta - p_x \sin\theta}
+   \begin{aligned}
+   p_x' &= p_x\cos\theta+p_z\sin\theta, &
+   x' &= x p_z/p_z',\\
+   \Delta y &= p_y x\sin\theta/p_z', &
+   \Delta\ell &= (1+\delta)x\sin\theta/p_z'.
+   \end{aligned}
 
-Using the rotation orthogonality :math:`p_z' = p_x \sin\theta + p_z \cos\theta`, the denominator becomes :math:`2 p_z \cos\theta`, and we finally obtain:
-
-.. math::
-
-  x' = \frac{x \cdot p_z}{p_z'} = \frac{x \cdot p_z}{p_x \sin\theta + p_z \cos\theta}
-
-Consistent with YRotation's position formula.
-
-**y and** :math:`\zeta`:
-
-When :math:`b_1 \to 0`, :math:`D \to 0`, :math:`\theta + D \to \theta`, so :math:`\Delta y = p_y \theta / b_1 \to \infty`.
-
-This means the formulas for :math:`y` and :math:`\zeta` diverge as :math:`b_1 \to 0`. Therefore, the :math:`b_1 = 0` limit of Wedge is not continuous—when :math:`|b_1| < \epsilon`, the code directly branches to YRotation:
-
-.. code-block:: python
-
-  if abs(b1) < const.eps:
-      # Directly call YRotation, skipping computation containing 1/b1
-      self._y_rotation_cpu(x, px, y, py, z, dp, tag, mask, theta, beta0)
-      return
-
-.. note::
-
-  Wedge degenerates to YRotation at :math:`b_1 = 0` through a **code branch structure**. The momentum and position formulas are consistent in the :math:`b_1 \to 0` limit, but :math:`y` and :math:`\zeta` contain a :math:`1/b_1` factor, making the limit discontinuous, so a branch is necessary.
+For :math:`|b_1|<\epsilon`, the code uses the equivalent
+:math:`\mathrm{YRotation}(-\theta)` directly. Together with the face
+rotation this leaves both the trajectory and spin unchanged in the
+absence of fields.
 
 Edge Angle Sign Convention
 --------------------------

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>元件（Element） &mdash; PASS 0.6.3 使用手册</title>
+  <title>元件（Element） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -188,9 +188,9 @@
 <li class="toctree-l2"><a class="reference internal" href="dipole.html#yrotation">入口边缘：YRotation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="dipole.html#fringe-field">入口边缘：边缘场（Fringe Field）</a></li>
 <li class="toctree-l2"><a class="reference internal" href="dipole.html#wedge">入口边缘：Wedge（边缘角）</a></li>
-<li class="toctree-l2"><a class="reference internal" href="dipole.html#id27">边缘角正负号定义</a></li>
-<li class="toctree-l2"><a class="reference internal" href="dipole.html#id28">参考文献</a></li>
-<li class="toctree-l2"><a class="reference internal" href="dipole.html#id29">元件内部空间电荷</a></li>
+<li class="toctree-l2"><a class="reference internal" href="dipole.html#id28">边缘角正负号定义</a></li>
+<li class="toctree-l2"><a class="reference internal" href="dipole.html#id29">参考文献</a></li>
+<li class="toctree-l2"><a class="reference internal" href="dipole.html#id30">元件内部空间电荷</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="quadrupole.html">四极铁（Quadrupole）</a><ul>
@@ -203,9 +203,9 @@
 <li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id14">物理推导</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id16">色品效应</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id19">跟踪模型对比</a></li>
-<li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id25">应用场景</a></li>
-<li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id26">参考文献</a></li>
-<li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id27">元件内部空间电荷</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id26">应用场景</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id27">参考文献</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quadrupole.html#id28">元件内部空间电荷</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="sextupole.html">六极铁（Sextupole）</a><ul>
@@ -291,6 +291,7 @@
 <li class="toctree-l2"><a class="reference internal" href="kicker.html#id16">应用场景</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kicker.html#id17">参考文献</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kicker.html#id18">元件内部空间电荷</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kicker.html#id19">自旋追踪</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="bump.html">凸轨磁铁（Bump）</a><ul>
@@ -310,12 +311,13 @@
 <li class="toctree-l1"><a class="reference internal" href="exciter.html">激励器（Exciter）</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="exciter.html#id1">参数列表</a></li>
 <li class="toctree-l2"><a class="reference internal" href="exciter.html#id5">使用示例</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exciter.html#id9">踢角约定</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exciter.html#id11">粒子到达时间与激励工作模式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exciter.html#id12">频率输入模式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exciter.html#id13">波形模式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exciter.html#id15">各模式完整公式</a></li>
-<li class="toctree-l2"><a class="reference internal" href="exciter.html#id16">横向动量更新</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exciter.html#id10">踢角约定</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exciter.html#id12">粒子到达时间与激励工作模式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exciter.html#id13">频率输入模式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exciter.html#id14">波形模式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exciter.html#id16">各模式完整公式</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exciter.html#id17">横向动量更新</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exciter.html#id18">自旋追踪</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="ac_dipole.html">ACDipole</a><ul>
@@ -326,6 +328,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ac_dipole.html#cpu">CPU 分块大小</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ac_dipole.html#id5">固定频率光学测量示例</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ac_dipole.html#mad-x">与 MAD-X 的比较</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ac_dipole.html#id6">自旋追踪</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="rfcavity.html">射频腔（RFCavity）</a><ul>

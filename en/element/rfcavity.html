@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RFCavity &mdash; PASS 0.6.3 User Manual</title>
+  <title>RFCavity &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -290,6 +290,9 @@ P_{0,b}'=\sqrt{(E_{0,b}'-m)(E_{0,b}'+m)},\quad
 \[p_{x,y}'=p_{x,y}P_{0,b}/P_{0,b}',\qquad
 T_b'=T_b,\qquad z_i'=z_i\beta_b'/\beta_b.\]</div>
 <p>A longitudinal field preserves mechanical transverse momentum. A zero-length kick adds no passage time; scaling z preserves time continuously and does not rescale physical energy deviations. An invalid reference energy raises an error. Stopped or non-forward particles are marked lost. Momentum acceptance follows the total kick. Zero voltage still checks apertures; a disabled command does nothing. Saved slice intervals, widths and membership stay unchanged until the user executes Slicer.</p>
+<p>The entrance momentum must be forward before acceleration. The calculated
+exit momentum and the stored renormalized coordinates must both give real
+positive longitudinal momentum. These loss checks apply with spin on or off.</p>
 <p>In particular, stored <span class="math notranslate nohighlight">\(p_x=P_x/P_{0,b}\)</span> is normalized momentum, not a
 trajectory slope. After the reference update,
 <span class="math notranslate nohighlight">\(P_x'=P_{0,b}'p_x'=P_{0,b}p_x=P_x\)</span>, and similarly for y. The slope

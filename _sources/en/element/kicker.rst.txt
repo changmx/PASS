@@ -505,3 +505,17 @@ A positive-length element may set ``space_charge`` (JSON ``Space charge``)
 to an ``ElementSpaceCharge`` object. ``Num slices`` controls external transport,
 while ``Space charge.Num kicks`` controls SC integration. See :ref:`en-internal-space-charge`
 for scheduling, shared resources, supported backends and examples.
+
+Spin tracking
+-------------
+
+With :doc:`../spin_tracking` enabled, HKICK and VKICK act together as a
+magnetic kick during active turns. A thin pure dipole uses the fixed-axis
+analytic rotation. Higher multipoles and thick elements use the midpoint
+momentum at each magnetic kick, including signed Yoshida substeps.
+The hard-edge spin terms apply only to finite-length magnets. Field and
+alignment errors follow the same turn window as the orbit.
+For either spin setting, a thin kick requires positive longitudinal momentum
+at entry and exit. For a pure dipole both the unrounded exit momentum and the
+stored coordinates must satisfy this condition. Losses are recorded here on
+the current turn.

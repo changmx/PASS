@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ACDipole &mdash; PASS 0.6.3 User Manual</title>
+  <title>ACDipole &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -93,6 +93,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#cpu-batch-size">CPU batch size</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#fixed-frequency-optics-example">Fixed-frequency optics example</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#comparison-with-mad-x">Comparison with MAD-X</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#spin-tracking">Spin tracking</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="rfcavity.html">RFCavity</a></li>
@@ -445,6 +446,19 @@ AC-dipole conventions and is not covered
 by this <code class="docutils literal notranslate"><span class="pre">TRACK</span></code> mapping.</p>
 <p>See the <a class="reference external" href="https://github.com/MethodicalAcceleratorDesign/MAD-X-User-Manual/blob/master/elements.tex">MAD-X AC-dipole manual source</a>
 for its turn ramps and the distinction between <code class="docutils literal notranslate"><span class="pre">TRACK</span></code> and <code class="docutils literal notranslate"><span class="pre">PTC</span></code>.</p>
+</section>
+<section id="spin-tracking">
+<h2>Spin tracking<a class="headerlink" href="#spin-tracking" title="Link to this heading"></a></h2>
+<p>With <a class="reference internal" href="../spin_tracking.html"><span class="doc">Particle spin tracking</span></a> enabled, the signed waveform sample gives a
+thin magnetic dipole impulse. The spin map integrates the fixed-axis field
+in the frame rotating with the particle momentum. For an on-axis horizontal
+kick, the rotation about y is
+<span class="math notranslate nohighlight">\((1+G\gamma)\arcsin[\Delta p_x/(1+\delta)]\)</span>.
+A positive vertical kick rotates about negative x. The phase, amplitude
+and sampling time follow the orbital settings.
+For either spin setting the entrance and exit must have real positive
+longitudinal momentum. The exit check covers both the unrounded kick and
+the stored coordinates. Particles violating either condition are lost here.</p>
 </section>
 </section>
 

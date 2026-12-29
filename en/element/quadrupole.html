@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quadrupole &mdash; PASS 0.6.3 User Manual</title>
+  <title>Quadrupole &mdash; PASS 0.6.4 User Manual</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -894,6 +894,27 @@ does not establish that chromaticity is unchanged or existing optics are not dou
 </tbody>
 </table>
 <p>For pure <span class="math notranslate nohighlight">\(K_1+K_{1s}\)</span>, one matrix segment solves the chosen linear equations. Field errors or internal space charge add split interactions whose slicing and action nodes require convergence checks.</p>
+<p>Each matrix segment requires <span class="math notranslate nohighlight">\(1+\delta&gt;0\)</span> and a finite, positive
+<span class="math notranslate nohighlight">\(p_s^2=(1+\delta)^2-p_x^2-p_y^2\)</span> at its entrance, midpoint and exit.
+PASS marks particles that violate this condition as lost, with or without
+spin tracking. These samples check the domain of the paraxial map.
+The recorded loss position does not locate an exact physical crossing.</p>
+</section>
+<section id="spin-in-the-mkm-body">
+<h3>Spin in the MKM body<a class="headerlink" href="#spin-in-the-mkm-body" title="Link to this heading"></a></h3>
+<p>With <a class="reference internal" href="../spin_tracking.html"><span class="doc">Particle spin tracking</span></a> enabled, each matrix segment supplies the entrance,
+midpoint and exit momenta. For each half in order, the signed transverse field
+integrals in units of the reference rigidity follow from the normalized
+mechanical momentum change,</p>
+<div class="math notranslate nohighlight">
+\[\frac{q}{P_0}\int (B_x,B_y)\,ds=(\Delta p_y,-\Delta p_x).\]</div>
+<p>Each half uses the finite Thomas–BMT rotation for a fixed transverse field
+direction with this integral. The orbit still uses the original full matrix.
+This gives the spin angle along a planar matrix trajectory when the field
+axis stays fixed. With motion in both planes, successive rotations about
+changing axes generally do not commute. Check spin convergence by increasing
+the number of slices even for a pure linear field. Field errors and edge
+rotations remain separate.</p>
 </section>
 <section id="mkm-limitations">
 <h3>MKM Limitations<a class="headerlink" href="#mkm-limitations" title="Link to this heading"></a></h3>

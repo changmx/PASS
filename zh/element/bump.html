@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>凸轨磁铁（Bump） &mdash; PASS 0.6.3 使用手册</title>
+  <title>凸轨磁铁（Bump） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -242,6 +242,11 @@ px += Kx; py += Ky
 名义分组槽位位置不加到 z 上，也不保存独立的粒子或束团 到达修正。
 <code class="docutils literal notranslate"><span class="pre">Time</span> <span class="pre">offset</span> <span class="pre">(s)</span></code> 加在最终波形查询时间上。薄 Bump 作用保持 <code class="docutils literal notranslate"><span class="pre">t0</span></code>、z 和总动量偏差
 不变；厚元件按每段参考半漂移的飞行时间推进 <code class="docutils literal notranslate"><span class="pre">t0</span></code>。</p>
+<p>启用 <a class="reference internal" href="../spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 后，CPU 与 GPU 都在每个磁踢中心计算横向偶极磁场
+引起的自旋旋转。两个方向的有符号波形分量使用与轨道相同的取样时刻，合成一次磁场冲量。
+对初始沿轴运动的粒子，自旋绕轨道旋转轴转过 <span class="math notranslate nohighlight">\((1+G\gamma)\,\Delta\theta\)</span>，
+其中 <span class="math notranslate nohighlight">\(\Delta\theta\)</span> 为实际偏转角。关闭 Bump 磁场时自旋保持不变。
+该理想偶极磁铁不含自旋边缘场项，启用自旋追踪时不支持元件内部空间电荷。</p>
 <section id="id1">
 <h2>传输与损失处理<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
 <p>正长度时，每片依次执行半漂移、横向动量更新和后半漂移。内部空间电荷作用于
@@ -259,6 +264,8 @@ px += Kx; py += Ky
 \[1+\delta&gt;0,\qquad (1+\delta)^2-p_x^2-p_y^2&gt;0.\]</div>
 <p>在首次动量更新之前（包括薄 Bump），以及磁场动量更新之后、内部空间电荷计算或后续漂移之前，
 检查这些条件。不满足条件的粒子被标记为损失并停止运动，后续反向动量更新不能使其恢复。
+使用 float32 坐标时，未舍入的冲量和实际存储的坐标都必须给出正实数纵向动量，
+此检查与自旋开关无关。
 这些动量有效性检查独立于 SC 节点和出口处的孔径检查。CPU 与 GPU 使用相同的传输和
 观察顺序。粒子坐标支持 float32/float64，波形时间与插值使用 float64。</p>
 </section>

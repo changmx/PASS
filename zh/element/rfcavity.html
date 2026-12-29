@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>射频腔（RFCavity） &mdash; PASS 0.6.3 使用手册</title>
+  <title>射频腔（RFCavity） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -287,6 +287,8 @@ P_{0,b}'=\sqrt{(E_{0,b}'-m)(E_{0,b}'+m)},\quad
 \[p_{x,y}'=p_{x,y}P_{0,b}/P_{0,b}',\qquad
 T_b'=T_b,\qquad z_i'=z_i\beta_b'/\beta_b.\]</div>
 <p>纵向电场保持机械横向动量。零长度作用不增加通过时间；z 缩放保证时间连续，不额外缩放实际能量偏差。无效参考能量报错，停止或无法向前传播的粒子标记损失。动量接受度在总能量更新之后检查。零电压仍检查孔径，禁用 command 则不执行。保存的切片区间、宽度和成员保持原值，由用户重新执行 Slicer 更新。</p>
+<p>加速前的入口动量必须允许正向传播。计算得到的出口动量和重新归一化后存储的坐标均须
+给出正实数纵向动量。这些失粒检查与自旋开关无关。</p>
 <p>具体地，存储的 <span class="math notranslate nohighlight">\(p_x=P_x/P_{0,b}\)</span> 是归一化动量，不是轨迹斜率。
 参考动量更新后，<span class="math notranslate nohighlight">\(P_x'=P_{0,b}'p_x'=P_{0,b}p_x=P_x\)</span>，y 方向同理。
 而轨迹斜率 <span class="math notranslate nohighlight">\(dx/ds=P_x/P_s\)</span> 可以随纵向动量改变；加速时横向角度

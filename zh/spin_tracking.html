@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>粒子自旋与极化追踪 &mdash; PASS 0.6.3 使用手册</title>
+  <title>粒子自旋与极化追踪 &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -191,6 +191,10 @@
 反质子、氘核、全剥离氦-3 离子、电子及正电子；其他电荷态需要给出有限且
 与实际粒子相符的 <code class="docutils literal notranslate"><span class="pre">Anomaly</span> <span class="pre">G</span></code>。自旋为 1 的粒子目前只计算矢量极化，不含
 张量极化。六维轨道坐标使用 <code class="docutils literal notranslate"><span class="pre">float32</span></code> 时，自旋分量仍采用双精度。</p>
+<p>内置的裸核反常磁矩采用
+<a class="reference external" href="https://physics.nist.gov/cuu/Constants/Table/allascii.txt">NIST CODATA 2022</a> 数据。
+设磁矩为 <span class="math notranslate nohighlight">\(\mu\)</span>，质量为 <span class="math notranslate nohighlight">\(m\)</span>，电荷为 <span class="math notranslate nohighlight">\(Ze\)</span>，自旋量子数为
+<span class="math notranslate nohighlight">\(I\)</span>，则 <span class="math notranslate nohighlight">\(G=(\mu/\mu_N)(m/m_p)/(2ZI)-1\)</span>。</p>
 </section>
 <section id="id3">
 <h2>物理模型<a class="headerlink" href="#id3" title="Link to this heading"></a></h2>
@@ -216,6 +220,10 @@
 <li><p>均匀螺线管体场采用解析自旋映射。对理想轴上粒子，绕 s 轴旋转角为
 <span class="math notranslate nohighlight">\(-(1+G)k_s L\)</span> 。固定物理场、归一化场强及边缘场近似见
 <a class="reference internal" href="element/solenoid.html"><span class="doc">螺线管（Solenoid）</span></a>。</p></li>
+<li><p><a class="reference internal" href="element/exciter.html"><span class="doc">激励器（Exciter）</span></a> 采用极板横向电场，<a class="reference internal" href="element/ac_dipole.html"><span class="doc">ACDipole</span></a>、
+<a class="reference internal" href="element/kicker.html"><span class="doc">快脉冲偏转磁铁（Kicker）</span></a> 和 <a class="reference internal" href="element/bump.html"><span class="doc">凸轨磁铁（Bump）</span></a> 采用磁场。自旋和轨道使用相同的
+带符号冲量。纯偶极磁场薄踢在随动量旋转的坐标系中采用固定场轴的解析解。
+含高阶多极场的薄踢采用中点动量。</p></li>
 <li><p>射频腔自旋更新基于原有射频映射给出的粒子到达时间和动量、能量变化，
 积分理想纵向电场引起的自旋转动，不计算腔内完整三维场。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">body-only</span></code> 省略自旋边缘场项，不改变原有粒子轨道映射及局部
@@ -280,9 +288,10 @@
 <h2>适用范围与验证<a class="headerlink" href="#id5" title="Link to this heading"></a></h2>
 <p>目前建议在受支持的元件模型下开展单束流自旋追踪。CPU 后端支持 Injection、
 Drift、Marker、SBend、Quadrupole、Sextupole、Octupole、Multipole、Solenoid、
-RFCavity 以及受支持的束团排序、切片和监视器命令。GPU 后端支持 Injection、
+RFCavity、Exciter、ACDipole、Kicker、Bump 以及受支持的束团排序、切片和监视器命令。
+GPU 后端支持 Injection、
 Drift、Marker、SBend、Quadrupole、Sextupole、Octupole、Multipole、纯均匀
-轴向场且无安装误差的 Solenoid、RFCavity 和 SpinMonitor。
+轴向场且无安装误差的 Solenoid、RFCavity、Exciter、ACDipole、Kicker、Bump 和 SpinMonitor。
 GPU 螺线管自旋追踪不支持多极场叠加、场误差、安装误差及元件内部空间电荷；
 在 GPU 上使用固定物理场时，即使关闭自旋追踪，也要求螺线管为纯均匀轴向场且无安装误差。</p>
 <p>程序将拒绝不支持的命令组合、集体效应、元件内部空间电荷以及上游尚未实际
@@ -293,7 +302,9 @@ Twiss 传输映射尚无自旋模型。目前不支持任意三维场图、张�
 <p>CPU/GPU 对照可采用相同的注入坐标，检查关闭自旋时的粒子轨道一致性、
 理想轴上偏转磁铁与螺线管的解析自旋转角、自旋模长以及积分切片收敛性。
 定量分析多圈自旋演化时，建议使用双精度轨道坐标，并采用足够的积分步数
-分辨相关共振过程。</p>
+分辨相关共振过程。即使自旋模长守恒，进动相位也可能有误差，需单独比较累积相位。
+SpinMonitor 应放在跟踪实际到达的边界。轨道映射逐粒子判定损失，若存活粒子的
+自旋分量出现非有限值，监视器采样或运行结束检查会报错。</p>
 </section>
 </section>
 

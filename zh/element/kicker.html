@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>快脉冲偏转磁铁（Kicker） &mdash; PASS 0.6.3 使用手册</title>
+  <title>快脉冲偏转磁铁（Kicker） &mdash; PASS 0.6.4 使用手册</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=70d277dc" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../../_static/documentation_options.js?v=73d9a94e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -46,7 +46,7 @@
   </form>
 </div>
   <div class="pass-language-switch">
-    <span>PASS 0.6.3</span>
+    <span>PASS 0.6.4</span>
     
       
       
@@ -93,6 +93,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#id16">应用场景</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id17">参考文献</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id18">元件内部空间电荷</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id19">自旋追踪</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="bump.html">凸轨磁铁（Bump）</a></li>
@@ -620,6 +621,15 @@ CPU 和 GPU 均由参考 gamma 直接计算 <span class="math notranslate nohigh
 <code class="docutils literal notranslate"><span class="pre">ElementSpaceCharge</span></code> 对象。<code class="docutils literal notranslate"><span class="pre">Num</span> <span class="pre">slices</span></code> 控制外场传输，
 <code class="docutils literal notranslate"><span class="pre">Space</span> <span class="pre">charge.Num</span> <span class="pre">kicks</span></code> 控制 SC 积分。调度规则、共享资源、
 支持的后端和示例见 <a class="reference internal" href="../space_charge.html#zh-internal-space-charge"><span class="std std-ref">元件切片与内部空间电荷</span></a>。</p>
+</section>
+<section id="id19">
+<h2>自旋追踪<a class="headerlink" href="#id19" title="Link to this heading"></a></h2>
+<p>启用 <a class="reference internal" href="../spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 后，在有效圈内将 HKICK 和 VKICK 合成一次磁场踢。
+薄元件的纯偶极踢使用固定场轴的解析旋转。存在高阶多极场或元件有有限长度时，
+在每次磁场踢的中点动量处计算自旋进动，包括带符号的 Yoshida 子步。
+仅对有限长度磁铁施加硬边缘自旋项。场误差和安装误差沿用轨道的生效圈范围。
+无论是否启用自旋，薄踢的入口和出口纵向动量均须为正实数。纯偶极场还要求出口在
+存储舍入前后都满足此条件，否则在当前圈的 Kicker 处记录失粒。</p>
 </section>
 </section>
 
