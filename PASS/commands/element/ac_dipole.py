@@ -79,7 +79,8 @@ class ACDipole(Command):
         active = alive & valid
         # Keep the small particle offset separate from the absolute clock epoch.
         if self.excitation_mode == 'real_z':
-            offset = np.where(active, np.asarray(z, dtype=np.float64), 0.) * (-1. / (bunch.beta * const.c))
+            # Multiplying by a rounded reciprocal can move an endpoint outside the closed window.
+            offset = -np.where(active, np.asarray(z, dtype=np.float64), 0.) / (bunch.beta * const.c)
         else:
             # Only the waveform uses z=0; preserve the tracked coordinates.
             offset = np.zeros(end - start, dtype=np.float64)
@@ -136,9 +137,9 @@ class ACDipole(Command):
         n = bunch.end_idx - bunch.start_idx
         kernel(((n + 255) // 256, ), (256, ),
                (*spin_args, p.px, p.py, p.z, p.dp, p.x, p.y, p.tag, p.lost_position, p.lost_turn, np.int32(bunch.start_idx), np.int32(
-                   bunch.end_idx), kick_table, np.int32(len(self.kick.times)), frequency_table, np.int32(len(self.frequency.times)),
-                np.float64(bunch.t0), np.float64(-1. / (bunch.beta * const.c)), np.int32(self.excitation_mode == 'real_z'), np.float64(base),
-                np.float64(frequency), np.int32(index), np.float64(self.phase), np.float64(self.time_min - bunch.t0),
+                   bunch.end_idx), kick_table, np.int32(len(self.kick.times)), frequency_table, np.int32(len(
+                       self.frequency.times)), np.float64(bunch.t0), np.float64(bunch.beta * const.c), np.int32(self.excitation_mode == 'real_z'),
+                np.float64(base), np.float64(frequency), np.int32(index), np.float64(self.phase), np.float64(self.time_min - bunch.t0),
                 np.float64(self.time_max - bunch.t0), np.float64(self.s), np.int32(turn), np.int32(self.direction == 'y')))
 
 
@@ -218,7 +219,7 @@ extern "C" __global__ void track_ac_dipole(
     const double* __restrict__ frequency_table,
     int frequency_count,
     double reference,
-    double inverse_velocity,
+    double reference_velocity,
     int use_real_z,
     double base,
     double frequency,
@@ -237,7 +238,7 @@ extern "C" __global__ void track_ac_dipole(
     double ps2 = momentum_ratio * momentum_ratio - (double)px[i] * px[i] - (double)py[i] * py[i];
     bool valid = momentum_ratio > 0. && ps2 > 0. && isfinite(ps2) && isfinite(z[i]) && isfinite(x[i]) && isfinite(y[i]);
     if (valid) {
-        double offset = use_real_z ? (double)z[i] * inverse_velocity : 0.;
+        double offset = use_real_z ? -(double)z[i] / reference_velocity : 0.;
         if (offset >= time_min && offset <= time_max) {
             double amplitude = kick_table[1];
             if (kick_count > 1) {

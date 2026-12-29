@@ -264,7 +264,7 @@ class RFCavity(Command):
                 parameters = cp.asarray(parameters.view(np.float64))
             threads = 256
             args = (p.px, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end), np.int32(turn), parameters,
-                    np.float64(bunch.t0), np.float64(1 / (bunch.beta * const.c)), np.float64(ref.charge), np.float64(bunch.m0), np.float64(bunch.p0),
+                    np.float64(bunch.t0), np.float64(bunch.beta * const.c), np.float64(ref.charge), np.float64(bunch.m0), np.float64(bunch.p0),
                     np.float64(ref.momentum), np.float64(ref.scale), np.float64(ref.delta), np.float64(ref.z_scale),
                     np.float64(self.dp_aperture_lower), np.float64(self.dp_aperture_upper), np.float64(self.s))
             if has_spin:
@@ -422,7 +422,7 @@ extern "C" __global__ void track_rf(
     const Components parameters,
 #endif
     double reference,
-    double inverse_velocity,
+    double reference_velocity,
     double charge,
     double mass,
     double p0_old,
@@ -440,7 +440,8 @@ extern "C" __global__ void track_rf(
 #if RF_INDIRECT
     const Components& parameters = *parameters_ptr;
 #endif
-    const double offset = -(double)z[i] * inverse_velocity;
+    // Match CPU division exactly at the endpoints of a voltage program.
+    const double offset = -(double)z[i] / reference_velocity;
     double gain = 0.0;
 #if RF_COMPONENTS <= 8
 #pragma unroll
