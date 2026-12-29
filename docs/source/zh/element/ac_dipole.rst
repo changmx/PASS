@@ -266,3 +266,14 @@ MAD-X ``PTC`` 的 AC dipole 约定不同，不属于上述 ``TRACK`` 对应关�
 逐圈幅度升降参数及 ``TRACK`` 与 ``PTC`` 的差异见
 `MAD-X AC dipole 手册源码
 <https://github.com/MethodicalAcceleratorDesign/MAD-X-User-Manual/blob/master/elements.tex>`_。
+
+自旋追踪
+--------
+
+启用 :doc:`../spin_tracking` 后，带符号的波形采样值给出薄偶极磁场冲量。
+自旋映射在随粒子动量旋转的坐标系内积分固定场轴的磁场。
+对于轴上水平踢，自旋绕 y 轴的转角为
+:math:`(1+G\gamma)\arcsin[\Delta p_x/(1+\delta)]`。
+竖直正向踢对应绕负 x 轴旋转。相位、振幅和采样时刻均沿用轨道设置。
+无论是否启用自旋，入口与出口纵向动量均须为正实数。出口同时检查舍入前的踢后动量
+和储存后的坐标，任一条件不满足即在此处记录失粒。

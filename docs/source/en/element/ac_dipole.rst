@@ -299,3 +299,17 @@ by this ``TRACK`` mapping.
 See the `MAD-X AC-dipole manual source
 <https://github.com/MethodicalAcceleratorDesign/MAD-X-User-Manual/blob/master/elements.tex>`_
 for its turn ramps and the distinction between ``TRACK`` and ``PTC``.
+
+Spin tracking
+-------------
+
+With :doc:`../spin_tracking` enabled, the signed waveform sample gives a
+thin magnetic dipole impulse. The spin map integrates the fixed-axis field
+in the frame rotating with the particle momentum. For an on-axis horizontal
+kick, the rotation about y is
+:math:`(1+G\gamma)\arcsin[\Delta p_x/(1+\delta)]`.
+A positive vertical kick rotates about negative x. The phase, amplitude
+and sampling time follow the orbital settings.
+For either spin setting the entrance and exit must have real positive
+longitudinal momentum. The exit check covers both the unrounded kick and
+the stored coordinates. Particles violating either condition are lost here.

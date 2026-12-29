@@ -86,6 +86,15 @@ there is no separate particle or bunch arrival correction. The waveform's
 ``t0``, z and the total momentum deviation unchanged. Thick elements advance
 ``t0`` by each reference half-drift's flight time.
 
+With :doc:`../spin_tracking` enabled, CPU and GPU apply a transverse magnetic
+dipole rotation at each kick center. The two signed waveform components
+form one magnetic impulse evaluated at the same time as the orbit kick.
+For an initially on-axis particle the spin rotates by
+:math:`(1+G\gamma)\,\Delta\theta` about the orbit rotation axis, where
+:math:`\Delta\theta` is the actual deflection angle. A disabled Bump preserves
+spin. This ideal dipole has no spin fringe terms and does not support
+internal space charge during spin tracking.
+
 Transport and loss handling
 ---------------------------
 
@@ -116,8 +125,9 @@ further drift. Particles violating them are marked lost and stop moving; a
 later opposing kick cannot restore them. These momentum checks are separate
 from aperture checks at SC nodes and the exit. CPU and GPU execution follow the same
 transport and observation sequence. Particle
-coordinates support float32 and float64; waveform times and interpolation use
-float64.
+coordinates support float32 and float64. Waveform times and interpolation use
+float64. For float32 coordinates both the unrounded impulse and the stored
+coordinates must give a real positive longitudinal momentum, for either spin setting.
 
 Waveform boundaries
 -------------------

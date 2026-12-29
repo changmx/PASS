@@ -142,6 +142,10 @@ command are sampled at the same entry event and summed before one update:
 
 A longitudinal field preserves mechanical transverse momentum. A zero-length kick adds no passage time; scaling z preserves time continuously and does not rescale physical energy deviations. An invalid reference energy raises an error. Stopped or non-forward particles are marked lost. Momentum acceptance follows the total kick. Zero voltage still checks apertures; a disabled command does nothing. Saved slice intervals, widths and membership stay unchanged until the user executes Slicer.
 
+The entrance momentum must be forward before acceleration. The calculated
+exit momentum and the stored renormalized coordinates must both give real
+positive longitudinal momentum. These loss checks apply with spin on or off.
+
 In particular, stored :math:`p_x=P_x/P_{0,b}` is normalized momentum, not a
 trajectory slope. After the reference update,
 :math:`P_x'=P_{0,b}'p_x'=P_{0,b}p_x=P_x`, and similarly for y. The slope

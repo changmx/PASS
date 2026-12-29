@@ -385,7 +385,8 @@ fringe fields or transmission-line propagation. FM phases remain continuous
 across sweep resets. AM uses the same waveform evaluation time as FM, measured
 from the common trigger. Invalid incident states or non-forward post-kick states are
 removed at this plane, preserving previous loss records. CPU and GPU use the
-same equations.
+same equations. With float32 coordinates the exit longitudinal momentum must
+be positive both before and after storage rounding, for either spin setting.
 
 Migrating Voltage-Based Inputs
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -700,3 +701,25 @@ The exciter is a thin lens element; the kick is directly added to the normalized
 The kick is applied only to alive particles (``tag > 0``); lost particles are unaffected.
 
 After the kick is applied, the exciter performs aperture checking on particles based on the aperture parameters (``aperture_type``): if the aperture type is not ``off``, particles exceeding the aperture range are marked as lost (``tag`` set to negative); if the aperture type is ``off``, no aperture checking is performed.
+
+Spin tracking
+-------------
+
+With :doc:`../spin_tracking` enabled, PASS models the plates as a thin
+transverse electric field. The orbit and spin use the same signed kick,
+including the time window, amplitude program, DDS phase and modulation.
+For a normalized impulse :math:`\Delta\mathbf p=(\Delta p_x,\Delta p_y,0)`,
+the Thomas--BMT rotation vector in the local axes is
+
+.. math::
+
+   \Delta\boldsymbol\phi =
+   \left(G+\frac{1}{\gamma+1}\right)
+   \boldsymbol\beta_{\rm mid}\times
+   \left(\frac{P_0}{mc}\Delta\mathbf p\right).
+
+Here :math:`\gamma` is the particle Lorentz factor and the midpoint velocity
+uses half the impulse at fixed momentum magnitude. For an on-axis particle,
+a positive horizontal impulse rotates the spin about positive y.
+This small-kick model neglects electric work, plate fringe fields and any
+magnetic field of the drive. It requires no additional input fields.

@@ -18,6 +18,12 @@ The PASS multipole supports both **thick element** (``length > 0``) and **thin l
   - Supports aperture check
   - Single-order degeneration is particle-by-particle consistent with quadrupole/sextupole/octupole
 
+Thin magnetic lenses check for positive forward momentum at entry and exit.
+For :math:`r=1+\delta`, both :math:`r>0` and :math:`p_s^2=r^2-p_x^2-p_y^2>0`
+are required. Invalid particles are marked lost at the lens on the current
+turn, even with spin tracking disabled. This also applies to the thin
+SBend, quadrupole, sextupole, octupole and transverse solenoid overlays.
+
 The fields below configure ``PASS.para.schema.elements.MultipoleItem``.
 The key in ``Sequence.add(name, item)`` supplies the element name; it is not a configuration-model field.
 

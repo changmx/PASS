@@ -60,6 +60,12 @@ charge states. For spin-1 particles only vector polarization is tracked; tensor
 polarization is not included. Spin components use double precision even when
 the six orbital coordinates use ``float32``.
 
+The built-in bare nuclear anomalies follow
+`NIST CODATA 2022 <https://physics.nist.gov/cuu/Constants/Table/allascii.txt>`_.
+For magnetic moment :math:`\mu`, mass :math:`m`, charge :math:`Ze` and
+spin quantum number :math:`I`, use
+:math:`G=(\mu/\mu_N)(m/m_p)/(2ZI)-1`.
+
 Physical model
 --------------
 
@@ -92,6 +98,11 @@ Representative models and limits:
   on-axis particle the rotation about s is :math:`-(1+G)k_s L`.
   See :doc:`element/solenoid` for fixed physical field and normalized-strength
   inputs and the supported fringe approximation.
+* :doc:`element/exciter` uses the electric term for a transverse plate kick.
+  :doc:`element/ac_dipole`, :doc:`element/kicker` and :doc:`element/bump` use
+  magnetic fields. Each uses the signed impulse sampled by the orbital map.
+  A thin pure dipole uses the analytic fixed-axis magnetic solution in the
+  frame rotating with the momentum. Higher multipoles use the kick midpoint.
 * The RF kick integrates the pure longitudinal electric-field spin term using
   the same physical momentum-energy change and arrival time as the native
   cavity map; it is not a three-dimensional cavity-field calculation.
@@ -166,10 +177,12 @@ Supported models and validation
 
 Use this feature for single-beam tracking through supported element maps.
 The CPU implementation supports Injection, Drift, Marker, SBend, Quadrupole,
-Sextupole, Octupole, Multipole, Solenoid, RFCavity, the permitted bunch sorting
+Sextupole, Octupole, Multipole, Solenoid, RFCavity, Exciter, ACDipole,
+Kicker, Bump, the permitted bunch sorting
 or slicing commands, and the supported monitor types. GPU spin tracking
 supports Injection, Drift, Marker, SBend, Quadrupole, Sextupole, Octupole,
-Multipole, pure aligned uniform-field Solenoid, RFCavity and SpinMonitor.
+Multipole, pure aligned uniform-field Solenoid, RFCavity, Exciter, ACDipole,
+Kicker, Bump and SpinMonitor.
 For the GPU solenoid, multipole overlays, field/alignment errors and internal
 space charge are not supported. A physical-field solenoid on GPU also requires
 a pure aligned field even with spin disabled.
@@ -187,3 +200,7 @@ coordinates. Check orbital agreement with spin disabled, the on-axis
 analytical bend/solenoid rotations, spin norms, and convergence under orbit
 slice refinement. Use double-precision orbital coordinates for quantitative
 many-turn spin studies and resolve relevant resonances with sufficient steps.
+Compare accumulated phase as well as norm. A norm-preserving rotation can
+still have a phase error. Place SpinMonitor at a tracked boundary. The orbit
+map determines losses independently for each particle. A nonfinite spin on a
+surviving particle raises an error at monitoring or run completion.

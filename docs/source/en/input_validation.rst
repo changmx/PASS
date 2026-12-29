@@ -61,7 +61,19 @@ commands there must supply distinct Order values. See :doc:`beam_beam`.
   independent of the bunch-grouping harmonic.
 * Spin configuration, supported particle species/anomaly, element and backend
   compatibility, and SpinMonitor requirements when :doc:`spin_tracking` is enabled.
+  Only one beam input is allowed, with one or more bunches. Preflight checks
+  that each :doc:`monitor/spinmonitor` samples a reached transport boundary.
+  Enabled thin Exciter, ACDipole, Kicker and Bump commands also require a
+  transport boundary. Split a thick element to apply a kick inside it.
+  At a common position, transport must precede the kick.
+  Up to each of these sampling points, every transport exit must agree with
+  the cumulative transported length from injection within an absolute
+  tolerance of :math:`10^{-6}` m. The shared position key for command ordering
+  and matching an exit to a sample uses a :math:`10^{-10}` m grid.
+  Duplicate and out-of-range particle IDs produce warnings.
   Solenoid fixed-field inputs must be mutually exclusive and require positive length.
+  On GPU, either spin tracking or a fixed physical solenoid field requires a pure
+  aligned uniform solenoid without internal space charge.
 * Manual particle row shape and momentum domain. With injection window ``T`` and
   interval ``I``, the event count is :math:`M=\lceil T/I\rceil`; the first block has
   :math:`\lfloor N/M\rfloor + N\bmod M` particles. Manual coordinates replace

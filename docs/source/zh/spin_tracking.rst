@@ -56,6 +56,11 @@ PASS 可在六维粒子坐标之外，为每个宏粒子追踪一个三分量极
 与实际粒子相符的 ``Anomaly G``。自旋为 1 的粒子目前只计算矢量极化，不含
 张量极化。六维轨道坐标使用 ``float32`` 时，自旋分量仍采用双精度。
 
+内置的裸核反常磁矩采用
+`NIST CODATA 2022 <https://physics.nist.gov/cuu/Constants/Table/allascii.txt>`_ 数据。
+设磁矩为 :math:`\mu`，质量为 :math:`m`，电荷为 :math:`Ze`，自旋量子数为
+:math:`I`，则 :math:`G=(\mu/\mu_N)(m/m_p)/(2ZI)-1`。
+
 物理模型
 --------
 
@@ -85,6 +90,10 @@ PASS 可在六维粒子坐标之外，为每个宏粒子追踪一个三分量极
 * 均匀螺线管体场采用解析自旋映射。对理想轴上粒子，绕 s 轴旋转角为
   :math:`-(1+G)k_s L` 。固定物理场、归一化场强及边缘场近似见
   :doc:`element/solenoid`。
+* :doc:`element/exciter` 采用极板横向电场，:doc:`element/ac_dipole`、
+  :doc:`element/kicker` 和 :doc:`element/bump` 采用磁场。自旋和轨道使用相同的
+  带符号冲量。纯偶极磁场薄踢在随动量旋转的坐标系中采用固定场轴的解析解。
+  含高阶多极场的薄踢采用中点动量。
 * 射频腔自旋更新基于原有射频映射给出的粒子到达时间和动量、能量变化，
   积分理想纵向电场引起的自旋转动，不计算腔内完整三维场。
 * ``body-only`` 省略自旋边缘场项，不改变原有粒子轨道映射及局部
@@ -155,9 +164,10 @@ PASS 可在六维粒子坐标之外，为每个宏粒子追踪一个三分量极
 
 目前建议在受支持的元件模型下开展单束流自旋追踪。CPU 后端支持 Injection、
 Drift、Marker、SBend、Quadrupole、Sextupole、Octupole、Multipole、Solenoid、
-RFCavity 以及受支持的束团排序、切片和监视器命令。GPU 后端支持 Injection、
+RFCavity、Exciter、ACDipole、Kicker、Bump 以及受支持的束团排序、切片和监视器命令。
+GPU 后端支持 Injection、
 Drift、Marker、SBend、Quadrupole、Sextupole、Octupole、Multipole、纯均匀
-轴向场且无安装误差的 Solenoid、RFCavity 和 SpinMonitor。
+轴向场且无安装误差的 Solenoid、RFCavity、Exciter、ACDipole、Kicker、Bump 和 SpinMonitor。
 GPU 螺线管自旋追踪不支持多极场叠加、场误差、安装误差及元件内部空间电荷；
 在 GPU 上使用固定物理场时，即使关闭自旋追踪，也要求螺线管为纯均匀轴向场且无安装误差。
 
@@ -170,4 +180,6 @@ Twiss 传输映射尚无自旋模型。目前不支持任意三维场图、张�
 CPU/GPU 对照可采用相同的注入坐标，检查关闭自旋时的粒子轨道一致性、
 理想轴上偏转磁铁与螺线管的解析自旋转角、自旋模长以及积分切片收敛性。
 定量分析多圈自旋演化时，建议使用双精度轨道坐标，并采用足够的积分步数
-分辨相关共振过程。
+分辨相关共振过程。即使自旋模长守恒，进动相位也可能有误差，需单独比较累积相位。
+SpinMonitor 应放在跟踪实际到达的边界。轨道映射逐粒子判定损失，若存活粒子的
+自旋分量出现非有限值，监视器采样或运行结束检查会报错。

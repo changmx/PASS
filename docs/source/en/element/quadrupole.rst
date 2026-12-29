@@ -792,6 +792,26 @@ Special cases:
 
 For pure :math:`K_1+K_{1s}`, one matrix segment solves the chosen linear equations. Field errors or internal space charge add split interactions whose slicing and action nodes require convergence checks.
 
+Spin in the MKM body
+~~~~~~~~~~~~~~~~~~~~
+
+With :doc:`../spin_tracking` enabled, each matrix segment supplies the entrance,
+midpoint and exit momenta. For each half in order, the signed transverse field
+integrals in units of the reference rigidity follow from the normalized
+mechanical momentum change,
+
+.. math::
+
+   \frac{q}{P_0}\int (B_x,B_y)\,ds=(\Delta p_y,-\Delta p_x).
+
+Each half uses the finite Thomas–BMT rotation for a fixed transverse field
+direction with this integral. The orbit still uses the original full matrix.
+This gives the spin angle along a planar matrix trajectory when the field
+axis stays fixed. With motion in both planes, successive rotations about
+changing axes generally do not commute. Check spin convergence by increasing
+the number of slices even for a pure linear field. Field errors and edge
+rotations remain separate.
+
 MKM Limitations
 ~~~~~~~~~~~~~~~
 

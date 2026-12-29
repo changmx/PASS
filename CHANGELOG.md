@@ -10,7 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Optional particle-level Thomas–BMT spin tracking on CPU and supported GPU element maps, with SpinMonitor CSV output.
+- Electric Exciter and magnetic ACDipole, Kicker and Bump spin maps on CPU and GPU.
 - Fixed physical solenoid field and field-integral inputs (Bz and BL).
+
+### Fixed
+
+- Corrected zero-field bend coordinate rotations and weak-field cancellation, magnetic spin phases and edge terms, and treatment of individual losses.
+- Restore symmetric spin sampling of distributed SBend field errors. Check for transport gaps and overlaps before SpinMonitor and active thin excitations during spin tracking.
+- Record nonphysical forward momenta at thin magnetic lenses, drives and RF cavities as losses, with either spin setting.
 
 ---
 
