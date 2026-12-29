@@ -466,11 +466,11 @@ __device__ __forceinline__ bool sol_exact(
 ) {
     if (fabs(L) < PASS_EPS || tag <= 0)
         return tag > 0;
-    pass_real_t half_strength = ks * (pass_real_t)0.5;
-    if (fabs(half_strength) < PASS_EPS)
+    if (fabs(ks) < PASS_EPS)
         return sol_drift(x, px, y, py, z, dp, tag, lost_position, lost_turn, index, L, beta0, reference_beta_gamma,
                          (pass_real_t)1 / sqrt((pass_real_t)1 + reference_beta_gamma * reference_beta_gamma), s_position, turn);
 
+    pass_real_t half_strength = ks * (pass_real_t)0.5;
     pass_real_t momentum_ratio = (pass_real_t)1 + dp;
     pass_real_t larmor_px = px + half_strength * y;
     pass_real_t larmor_py = py - half_strength * x;
