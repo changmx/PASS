@@ -16,8 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Corrected zero-field bend coordinate rotations and weak-field cancellation, magnetic spin phases and edge terms, and treatment of individual losses.
-- Restore symmetric spin sampling of distributed SBend field errors. Check for transport gaps and overlaps before SpinMonitor and active thin excitations during spin tracking.
-- Record nonphysical forward momenta at thin magnetic lenses, drives and RF cavities as losses, with either spin setting.
+- Restored symmetric spin integration for SBend field errors in both rot-kick-rot and drift-kick-drift maps.
+- Recorded nonphysical forward momenta as losses at thin magnetic lenses, drives, RF cavities and quadrupole matrix segments, with either spin setting.
+- Corrected RF and ACDipole sampling at waveform endpoints and prevented accumulated reference-clock rounding from shifting time gates.
+- Added position and order checks for thin kicks and bunch regrouping. Orbit-only preflight warns about early execution. Spin tracking also rejects unreached sampling positions and transport gaps or overlaps before sampling.
+- Aligned GPU bend and solenoid thresholds with CPU tracking and removed an extra float32 rounding step in thin GPU kickers.
 
 ---
 
