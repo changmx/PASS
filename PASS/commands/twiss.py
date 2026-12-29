@@ -7,7 +7,7 @@ import numpy as np
 from PASS.commands.command import Command
 from PASS.core.simulation import Simulation
 from PASS.core.beam import Beam
-from PASS.core.bunch import BunchInfo
+from PASS.core.bunch import BunchInfo, advance_reference_time
 from PASS.core.particle import ParticlePool
 from PASS.core.config import Config
 from PASS.utils.logger import set_simple_logging, set_normal_logging, center_string
@@ -208,7 +208,7 @@ class Twiss(Command):
                 turn,
             )
             if abs(length) >= const.eps:
-                bunch.t0 += length / (bunch.beta * const.c)
+                advance_reference_time(bunch, length / (bunch.beta * const.c))
         return True
 
 
@@ -220,7 +220,7 @@ def twiss_transfer_cpu(self, beam: Beam, bunch: BunchInfo):
     """
     length = self.s - self.s_previous
     if abs(length) >= const.eps:
-        bunch.t0 += length / (bunch.beta * const.c)
+        advance_reference_time(bunch, length / (bunch.beta * const.c))
     if bunch.end_idx <= bunch.start_idx:
         return
 

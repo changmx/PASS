@@ -14,6 +14,7 @@ import numpy as np
 
 from PASS.commands.command import Command
 from PASS.commands.element.drift import drift_factors, drift_cuda_factors
+from PASS.core.bunch import advance_reference_time
 from PASS.para.schema.elements import ElSeparatorItem
 from PASS.para.schema.space_charge import parse_element_space_charge
 from PASS.utils.aperture import (
@@ -538,7 +539,7 @@ class ElSeparator(Command):
         thick_kernel = self._thick_kernel(p) if gpu and self.length > 0 else None
         for bunch in beam.bunches:
             if bunch.end_idx <= bunch.start_idx:
-                bunch.t0 += self.length / (bunch.beta * const.c)
+                advance_reference_time(bunch, self.length / (bunch.beta * const.c))
                 continue
             total_kick = self._integrated_kick(bunch)
             field_k = (np.sign(bunch.num_charge) * (self.integrated_field / self.length) / (const.c * bunch.brho) if self.length > 0 else 0.)
@@ -550,7 +551,7 @@ class ElSeparator(Command):
                 nonlocal offset
                 self._advance_cpu(p, bunch, length, self.s - self.length + offset, turn)
                 offset += length
-                bunch.t0 += length / (bunch.beta * const.c)
+                advance_reference_time(bunch, length / (bunch.beta * const.c))
 
             def launch(before, kick, after, repeats=1):
                 nonlocal offset
@@ -563,9 +564,9 @@ class ElSeparator(Command):
                                 self.sin_t), np.float64(self.septum_position), np.float64(self.field_start), np.float64(self.counter_position)))
                 for _ in range(repeats):
                     offset += before
-                    bunch.t0 += before / (bunch.beta * const.c)
+                    advance_reference_time(bunch, before / (bunch.beta * const.c))
                     offset += after
-                    bunch.t0 += after / (bunch.beta * const.c)
+                    advance_reference_time(bunch, after / (bunch.beta * const.c))
 
             def thick(action, ds=0.):
                 nonlocal offset
@@ -589,7 +590,7 @@ class ElSeparator(Command):
                         self._advance_cpu(p, bunch, 0., s0, turn)
                 if action in (1, 3):
                     offset += ds
-                    bunch.t0 += ds / (bunch.beta * const.c)
+                    advance_reference_time(bunch, ds / (bunch.beta * const.c))
 
             def transport(ds, on_center):
                 if on_center is None:

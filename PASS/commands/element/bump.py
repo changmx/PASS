@@ -5,6 +5,7 @@ import numpy as np
 
 from PASS.commands.command import Command
 from PASS.commands.spin.transport import transverse_magnetic_kick
+from PASS.core.bunch import advance_reference_time
 from PASS.utils.constants import const
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import configure_element_slicing, run_body_slices
@@ -111,7 +112,7 @@ class Bump(Command):
                               for j in (1, 2)) if self.time_mode == "reference" and self.enabled else (0., 0.))
         for bunch in beam.bunches:
             if bunch.end_idx <= bunch.start_idx:
-                bunch.t0 += self.length / (bunch.beta * const.c)
+                advance_reference_time(bunch, self.length / (bunch.beta * const.c))
                 continue
             offset_s = 0.0
             count = bunch.end_idx - bunch.start_idx
@@ -132,9 +133,9 @@ class Bump(Command):
                 # including empty bunches. No particle correction state.
                 for _ in range(repeats):
                     offset_s += before
-                    bunch.t0 += before / (bunch.beta * const.c)
+                    advance_reference_time(bunch, before / (bunch.beta * const.c))
                     offset_s += after
-                    bunch.t0 += after / (bunch.beta * const.c)
+                    advance_reference_time(bunch, after / (bunch.beta * const.c))
 
             def transport(ds, on_center):
                 if on_center is None:
@@ -173,7 +174,7 @@ class Bump(Command):
         check_aperture = check_aperture_cpu if xp is np else check_aperture_gpu
         for bunch in beam.bunches:
             if bunch.end_idx <= bunch.start_idx:
-                bunch.t0 += self.length / (bunch.beta * const.c)
+                advance_reference_time(bunch, self.length / (bunch.beta * const.c))
                 continue
             bunch_slice = slice(bunch.start_idx, bunch.end_idx)
             reference_time = (beam.reference_program.inverse_integral(float(turn)) if self.time_mode == "reference" and self.enabled else 0.0)
@@ -214,7 +215,7 @@ class Bump(Command):
                 nonlocal offset_s
                 _drift(p, bunch, ds, self.s - self.length + offset_s, turn)
                 offset_s += ds
-                bunch.t0 += ds / (bunch.beta * const.c)
+                advance_reference_time(bunch, ds / (bunch.beta * const.c))
 
             def transport(ds, on_center):
                 advance(ds / 2)

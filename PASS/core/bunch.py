@@ -1,4 +1,5 @@
 import logging
+import math
 
 import numpy as np
 
@@ -8,8 +9,38 @@ from PASS.utils.logger import set_simple_logging, set_normal_logging, center_str
 
 logger = logging.getLogger(__name__)
 
+# Every finite binary64 time is an integer multiple of its smallest subnormal.
+_TICKS_PER_SECOND = math.ulp(0.).as_integer_ratio()[1]
+
+
+def _time_ticks(seconds):
+    """Represent one binary64 interval exactly in the reference clock."""
+    if not math.isfinite(seconds):
+        raise ValueError("Reference arrival time must be finite")
+    numerator, denominator = float(seconds).as_integer_ratio()
+    # Both denominators are powers of two.
+    return numerator << (_TICKS_PER_SECOND.bit_length() - denominator.bit_length())
+
+
+def advance_reference_time(bunch, elapsed):
+    """Accumulate flight times without rounding the sum at each element."""
+    if isinstance(bunch, BunchInfo):
+        bunch._t0_ticks += _time_ticks(elapsed)
+    else:
+        # Preserve the public seconds interface for external bunch objects.
+        bunch.t0 += elapsed
+
 
 class BunchInfo:
+
+    @property
+    def t0(self) -> float:
+        """Reference arrival in seconds, rounded to binary64 on read."""
+        return self._t0_ticks / _TICKS_PER_SECOND
+
+    @t0.setter
+    def t0(self, seconds):
+        self._t0_ticks = _time_ticks(seconds)
 
     def __init__(self, input_data: dict, bunch_id: int):
 

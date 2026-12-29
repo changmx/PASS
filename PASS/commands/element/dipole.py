@@ -11,7 +11,7 @@ from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd
 from PASS.core.simulation import Simulation
 from PASS.core.beam import Beam
-from PASS.core.bunch import BunchInfo
+from PASS.core.bunch import BunchInfo, advance_reference_time
 from PASS.core.particle import ParticlePool
 from PASS.core.config import Config
 from PASS.utils.logger import set_simple_logging, set_normal_logging, center_string
@@ -121,7 +121,7 @@ class SBend(Command):
         for bunch in beam.bunches:
             check_aperture_cpu(beam, bunch, self.aperture_type, self.aperture_value, self.s, turn)
             if abs(self.length) >= const.eps:
-                bunch.t0 += self.length / (bunch.beta * const.c)
+                advance_reference_time(bunch, self.length / (bunch.beta * const.c))
         return True
 
     def execute_gpu(self, sim):
@@ -139,7 +139,7 @@ class SBend(Command):
         for bunch in beam.bunches:
             check_aperture_gpu(beam, bunch, self.aperture_type, self.aperture_value, self.s, turn)
             if abs(self.length) >= const.eps:
-                bunch.t0 += self.length / (bunch.beta * const.c)
+                advance_reference_time(bunch, self.length / (bunch.beta * const.c))
         return True
 
     def _track_bend_body_gpu(self, beam, bunch, turn):

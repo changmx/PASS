@@ -8,7 +8,7 @@ from PASS.commands.element.magnet_maps import _GpuBody
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_with_center
 from PASS.core.simulation import Simulation
 from PASS.core.beam import Beam
-from PASS.core.bunch import BunchInfo
+from PASS.core.bunch import BunchInfo, advance_reference_time
 from PASS.core.particle import ParticlePool
 from PASS.core.config import Config
 from PASS.utils.logger import set_simple_logging, set_normal_logging, center_string
@@ -78,7 +78,7 @@ class Drift(Command):
             self._track_drift_cpu(beam, bunch, turn)
             check_aperture_cpu(beam, bunch, self.aperture_type, self.aperture_value, self.s, turn)
             if abs(self.length) >= const.eps:
-                bunch.t0 += self.length / (bunch.beta * const.c)
+                advance_reference_time(bunch, self.length / (bunch.beta * const.c))
         return True
 
     def _track_drift_cpu(self, beam: Beam, bunch: BunchInfo, turn: int):
@@ -165,7 +165,7 @@ class Drift(Command):
         for bunch in beam.bunches:
             check_aperture_gpu(beam, bunch, self.aperture_type, self.aperture_value, self.s, turn)
             if abs(L) >= const.eps:
-                bunch.t0 += L / (bunch.beta * const.c)
+                advance_reference_time(bunch, L / (bunch.beta * const.c))
         return True
 
 

@@ -493,8 +493,11 @@ coordinate is a time difference expressed in metres:
 Positive z means earlier arrival. The reference particle is neither an
 automatically recentered bunch centroid nor necessarily a stable RF synchronous
 particle. No particle or bunch arrival-correction state is stored. All six
-particle coordinates retain the configured storage precision; timing and RF
-intermediates use float64. Local phase reduction never overwrites ``p.z``.
+particle coordinates retain the configured storage precision. PASS sums the
+float64 flight times of successive elements exactly and rounds ``bunch.t0``
+to float64 seconds when read. This prevents accumulated addition errors from
+moving a reference passage across a waveform boundary. The time windows retain
+their stated endpoints. Local phase reduction never overwrites ``p.z``.
 
 Reference transformations
 ~~~~~~~~~~~~~~~~~~~~~~~~~

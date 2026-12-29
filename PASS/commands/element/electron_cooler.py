@@ -19,6 +19,7 @@ import uuid
 import numpy as np
 
 from PASS.commands.command import Command
+from PASS.core.bunch import advance_reference_time
 from PASS.para.schema.elements import ElectronCoolerItem
 from PASS.utils.aperture import build_aperture
 from PASS.utils.compute_kinematics import boost_proper_velocity
@@ -771,7 +772,7 @@ class ElectronCooler(Command):
             p.lost_position[lost] = loss[~active]
             p.lost_turn[lost] = int(sim.state.turn)
         for bunch in beam.bunches:
-            bunch.t0 += self.length / (bunch.beta * const.c)
+            advance_reference_time(bunch, self.length / (bunch.beta * const.c))
         self._rngs.update(rngs)
         self._calls += 1
         self.last_diagnostics = diagnostics
