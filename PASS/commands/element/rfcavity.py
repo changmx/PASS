@@ -188,8 +188,11 @@ class RFCavity(Command):
         old_e = xp.hypot(old_p, bunch.m0)
         new_e = old_e + gain
         momentum_sq = (new_e - bunch.m0) * (new_e + bunch.m0)
-        transverse_sq = p0_old**2 * (px.astype(xp.float64)**2 + py.astype(xp.float64)**2)
-        forward = xp.isfinite(new_e) & (new_e > bunch.m0) & (old_p > 0) & (momentum_sq > transverse_sq)
+        px0, py0 = px.astype(xp.float64), py.astype(xp.float64)
+        transverse_sq = p0_old**2 * (px0**2 + py0**2)
+        # Acceleration cannot restore a particle with no forward entrance trajectory.
+        ps2_entry = (1. + delta)**2 - px0**2 - py0**2
+        forward = xp.isfinite(new_e) & (new_e > bunch.m0) & (old_p > 0) & (ps2_entry > 0) & (momentum_sq > transverse_sq)
         active = alive & forward
         stopped = alive & ~forward
         tag[stopped] = -xp.abs(tag[stopped])
@@ -201,16 +204,19 @@ class RFCavity(Command):
         if spin is not None:
             from PASS.commands.spin.bmt import longitudinal_electric_kick
             region = spin[bunch_slice]
-            region[active] = longitudinal_electric_kick(region[active], beam.spin_anomaly, bunch.m0, p0_old * px[active].astype(np.float64),
-                                                        p0_old * py[active].astype(np.float64), old_p[active], new_p[active])
+            region[active] = longitudinal_electric_kick(region[active], beam.spin_anomaly, bunch.m0, p0_old * px0[active], p0_old * py0[active],
+                                                        old_p[active], new_p[active])
         dp[:] = xp.where(active, delta * ref.scale + ref.delta + kick_delta, dp)
-        px[:] = xp.where(active, px.astype(xp.float64) * ref.scale, px)
-        py[:] = xp.where(active, py.astype(xp.float64) * ref.scale, py)
+        px[:] = xp.where(active, px0 * ref.scale, px)
+        py[:] = xp.where(active, py0 * ref.scale, py)
         z[:] = xp.where(active, z.astype(xp.float64) * ref.z_scale, z)
         set_reference_energy(bunch, ref.energy)
         # The physical reference arrival time and every saved slice interval
         # stay unchanged. A user Slicer command is the only rebinning operation.
-        outside = active & ((dp < self.dp_aperture_lower) | (dp > self.dp_aperture_upper))
+        # The renormalized coordinates must still describe a forward particle after storage.
+        ps2_stored = (1. + dp.astype(xp.float64))**2 - px.astype(xp.float64)**2 - py.astype(xp.float64)**2
+        outside = active & ((dp <= -1.) | ~(ps2_stored > 0.) | ~xp.isfinite(ps2_stored) | (dp < self.dp_aperture_lower) |
+                            (dp > self.dp_aperture_upper))
         tag[outside] = -xp.abs(tag[outside])
         lost = alive & (tag < 0)
         p.lost_position[bunch_slice][lost] = self.s
@@ -319,10 +325,6 @@ def _prepare_rf_kernel(components, dtype, cp, spin=False):
         source = extend_main(source, "track_rf", "i")
         source = replace_once(source, "        double new_p = sqrt(momentum_sq);",
                               "        double new_p = sqrt(momentum_sq);\n        sp.electric(p0_old*px0,p0_old*py0,mass,old_p,new_p);")
-        source = replace_once(source, "        dp[i] = (real_t)(delta * scale + reference_delta + kick_delta);",
-                              "        const real_t spin_dp_next=(real_t)(delta*scale+reference_delta+kick_delta);")
-        source = replace_once(source, "if (!((double)dp[i] < lower || (double)dp[i] > upper))",
-                              "if (!((double)spin_dp_next < lower || (double)spin_dp_next > upper))")
         source = SPIN_CUDA + readonly_shadow(source)
     kernel = cp.RawKernel(source,
                           'track_rf',
@@ -468,16 +470,20 @@ extern "C" __global__ void track_rf(
     double momentum_sq = (new_e - mass) * (new_e + mass);
     double px0 = (double)px[i], py0 = (double)py[i];
     double transverse_sq = p0_old * p0_old * (px0 * px0 + py0 * py0);
-    bool forward = isfinite(new_e) && new_e > mass && old_p > 0.0 && momentum_sq > transverse_sq;
+    double ps2_entry = (1. + delta) * (1. + delta) - px0 * px0 - py0 * py0;
+    bool forward = isfinite(new_e) && new_e > mass && old_p > 0.0 && ps2_entry > 0. && momentum_sq > transverse_sq;
     if (forward) {
         double new_p = sqrt(momentum_sq);
         double kick_delta = gain * (2.0 * old_e + gain) / (p0_new * (new_p + old_p));
-        dp[i] = (real_t)(delta * scale + reference_delta + kick_delta);
-        px[i] = (real_t)(px0 * scale);
-        py[i] = (real_t)(py0 * scale);
+        real_t dp_next = (real_t)(delta * scale + reference_delta + kick_delta);
+        real_t px_next = (real_t)(px0 * scale), py_next = (real_t)(py0 * scale);
+        dp[i] = dp_next;
+        px[i] = px_next;
+        py[i] = py_next;
         z[i] = (real_t)((double)z[i] * z_scale);
-        // Acceptance uses the stored final delta, exactly as on CPU.
-        if (!((double)dp[i] < lower || (double)dp[i] > upper))
+        double momentum_ratio = 1. + (double)dp_next;
+        double ps2_stored = momentum_ratio * momentum_ratio - (double)px_next * px_next - (double)py_next * py_next;
+        if (momentum_ratio > 0. && ps2_stored > 0. && isfinite(ps2_stored) && (double)dp_next >= lower && (double)dp_next <= upper)
             return;
     }
     // Stopped particles retain their entry coordinates; acceptance losses
