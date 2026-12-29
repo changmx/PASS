@@ -197,7 +197,7 @@ class Config:
                                          space_charge_enabled=self.space_charge[beam_id].enabled)
             if spin is not None:
                 ordered = sort_commands([(name, command["command"], command) for name, command in sequence.items()], key=lambda row: row[2])
-                conflicts = find_sampling_position_conflicts(ordered, spin_enabled=True)
+                conflicts = find_sampling_position_conflicts(ordered, spin_enabled=True, turn_count=self.num_turn)
                 if conflicts:
                     path, _, message = conflicts[0]
                     raise ValueError(f"{path[1]}: {message}")

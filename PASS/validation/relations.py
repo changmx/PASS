@@ -119,7 +119,7 @@ def find_slice_usage_conflicts(data, *, beam_id=0, beam_beam_configurations=None
     return conflicts
 
 
-def find_sampling_position_conflicts(ordered, *, spin_enabled):
+def find_sampling_position_conflicts(ordered, *, spin_enabled, turn_count):
     """Check sampling against transport exits without changing the user's sequence."""
     from PASS.utils.command_order import command_position_key
 
@@ -150,6 +150,11 @@ def find_sampling_position_conflicts(ordered, *, spin_enabled):
                 discontinuity = index, name, exit_s, distance
         elif spin_enabled and key == "spinmonitor":
             samples.append((index, name, end, "SpinMonitor", "monitor"))
+        elif key in {"sortbunch", "reorganizebunch"}:
+            # Grouping combines the clock at this point with the declared position.
+            start_turn = _value(values, "Start turn", 0)
+            if key == "sortbunch" or (is_integer(start_turn) and 0 <= start_turn < turn_count):
+                samples.append((index, name, end, kind, "regroup"))
         elif key in thin_kinds:
             enabled = _value(values, "Is enabled" if key in {"acdipole", "rfcavity"} else "Enable", True)
             if enabled:
@@ -223,7 +228,7 @@ def check_relations(check):
         check.add(("Sequence", ), "sequence.order", str(exc))
     check_slow_extraction(check, ordered)
     check_transverse_feedback(check, ordered)
-    for path, code, message in find_sampling_position_conflicts(ordered, spin_enabled=check.spin_enabled):
+    for path, code, message in find_sampling_position_conflicts(ordered, spin_enabled=check.spin_enabled, turn_count=check.turn_count):
         check.add(path, code, message, not check.spin_enabled)
     valid_slices, used, contributions = set(), set(), []
     slice_positions = {}

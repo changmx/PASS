@@ -64,6 +64,11 @@ commands there must supply distinct Order values. See :doc:`beam_beam`.
   in orbit-only runs and an error with spin tracking. Split the transport
   at the kick or set ``Order`` so the incoming element runs first. PASS does
   not split or reorder the elements automatically.
+* The same rule applies to SortBunch and any ReorganizeBunch scheduled during
+  the run. Their default priority precedes transport at the same position.
+  At a drift exit, for example, give the drift a lower ``Order`` than the
+  grouping command so that the clock and the bucket assignment refer to the
+  same position. Give every command at that position a distinct integer order.
 * Spin configuration, supported particle species/anomaly, element and backend
   compatibility, and SpinMonitor requirements when :doc:`spin_tracking` is enabled.
   Only one beam input is allowed, with one or more bunches. Preflight checks
