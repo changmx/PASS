@@ -217,6 +217,8 @@ class Validator:
     def __init__(self, data, base, report, check_files):
         self.data, self.base, self.report = data, Path(base), report
         self.check_files = check_files
+        self.backend = "cpu"
+        self.spin_enabled = False
         self.commands = {}
         self.resources = {}
         self.slice_sets = {}
@@ -619,10 +621,6 @@ class Validator:
         if not isinstance(kind, str) or kind not in MODELS:
             self.add((*p, "Command"), "command.unknown", f"未知或缺少 Command：{kind!r}；可选值：{', '.join(MODELS)}")
             return
-        try:
-            require_cpu_spin_command(kind, name, raw, self.spin_enabled, self.backend)
-        except ValueError as exc:
-            self.add(p, "spin.unsupported", str(exc))
         if kind == "Injection":
             v = self.injection(raw, p)
         elif kind == "ElectronCloud" and self.electron_cloud_config is not None and not self.electron_cloud_config.enabled:
@@ -647,6 +645,17 @@ class Validator:
                         self.add((*p, alias), "field.type", str(exc))
         else:
             v = self.model(MODELS[kind], raw, p)
+        space_charge = self.data.get("Space charge")
+        try:
+            require_cpu_spin_command(kind,
+                                     name,
+                                     v,
+                                     self.spin_enabled,
+                                     self.backend,
+                                     space_charge_enabled=isinstance(space_charge, dict) and space_charge.get("Enabled", False))
+        except ValueError as exc:
+            code = "solenoid.gpu" if kind == "Solenoid" and not self.spin_enabled else "spin.unsupported"
+            self.add(p, code, str(exc))
         if kind == "WakeField":
             try:
                 v = resolve_wake_point(raw, self.wake_config)
@@ -917,6 +926,13 @@ def check_shared_inputs(inputs, result):
                     if "BeamBeam" in modules:
                         result.add(_source_path(path, source_paths[source]), "slicer.module_sharing", message, source=str(source))
     if len(inputs) == 2:
+        for source, data in inputs:
+            spin = data.get("Spin tracking") if isinstance(data, dict) else None
+            if isinstance(spin, dict) and spin.get("Enabled") is True:
+                result.add(_source_path(("Spin tracking", "Enabled"), source_paths[source]),
+                           "spin.single_beam",
+                           "Spin tracking 仅支持单束流输入",
+                           source=str(source))
         try:
             first, second = [MainConfig.model_validate(data, strict=True).model_dump(by_alias=True) for _, data in inputs]
         except ValidationError:

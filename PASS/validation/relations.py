@@ -118,6 +118,65 @@ def find_slice_usage_conflicts(data, *, beam_id=0, beam_beam_configurations=None
     return conflicts
 
 
+def find_spin_position_conflicts(ordered):
+    """Thin drives and monitors need the clock and coordinates at their declared position."""
+    from PASS.utils.command_order import command_position_key
+
+    transports = []
+    samples = []
+    transport_kinds = {"drift", "sbend", "quadrupole", "sextupole", "octupole", "multipole", "solenoid", "kicker", "bump"}
+    # Match the absolute geometry tolerance and compensated length sum of
+    # the MAD-X importer. Endpoint ordering still uses command_position_key.
+    geometry_tolerance = 1e-6
+    distance = compensation = 0.
+    discontinuity = None
+    for index, (name, kind, values) in enumerate(ordered):
+        end = command_position_key(values)
+        key = kind.casefold()
+        length = _value(values, "Length (m)", 0.)
+        if key in transport_kinds and is_finite_number(length) and length >= const.eps:
+            exit_s = _value(values, "S (m)")
+            start = exit_s - length
+            transports.append((index, name, command_position_key({"S (m)": start}), end))
+            adjusted = length - compensation
+            updated = distance + adjusted
+            compensation = (updated - distance) - adjusted
+            distance = updated
+            if discontinuity is None and abs(exit_s - distance) > geometry_tolerance:
+                discontinuity = index, name, exit_s, distance
+        elif key == "spinmonitor":
+            samples.append((index, name, end, "SpinMonitor", "monitor"))
+        elif key in {"exciter", "acdipole", "kicker", "bump"}:
+            enabled = _value(values, "Is enabled" if key == "acdipole" else "Enable", True)
+            if enabled:
+                samples.append((index, name, end, kind, "kick"))
+    conflicts = []
+    for index, name, position, kind, role in samples:
+        path = ("Sequence", name)
+        arrived = position == 0
+        for transport_index, element, start, end in transports:
+            if start < position < end:
+                conflicts.append(((*path, "S (m)"), f"spin.{role}_inside", f"{kind} 位于未拆分厚元件 {element!r} 内部，请在真实传输边界采样"))
+                break
+            if position == end:
+                if index < transport_index:
+                    conflicts.append(((*path, "Order"), f"spin.{role}_order", f"{kind} 必须在传输 {element!r} 到达该截面之后执行，请检查 Order"))
+                    break
+                arrived = True
+        else:
+            if not arrived:
+                conflicts.append(((*path, "S (m)"), f"spin.{role}_unreached", f"此位置没有结束于该处的传输元件，请补充漂移或将 {kind} 移至实际传输边界"))
+            elif discontinuity is not None and discontinuity[0] < index:
+                # Report the earliest broken link once, only when it affects a sample.
+                _, element, exit_s, distance_at_exit = discontinuity
+                reason = "缺少传输" if exit_s > distance_at_exit else "传输重叠"
+                message = (f"{kind} {name!r} 前的路径{reason}：{element!r} 的出口 S={exit_s:.16g} m，"
+                           f"从注入面累计传输长度为 {distance_at_exit:.16g} m，容差 {geometry_tolerance:g} m")
+                conflicts.append((("Sequence", element, "S (m)"), "spin.transport_path", message))
+                discontinuity = None
+    return conflicts
+
+
 def check_relations(check):
     from PASS.utils.command_order import sort_commands
     for path, message, _modules in find_slice_usage_conflicts(check.data):
@@ -152,10 +211,19 @@ def check_relations(check):
         check.add(("Sequence", ), "sequence.order", str(exc))
     check_slow_extraction(check, ordered)
     check_transverse_feedback(check, ordered)
+    if check.spin_enabled:
+        for path, code, message in find_spin_position_conflicts(ordered):
+            check.add(path, code, message)
     valid_slices, used, contributions = set(), set(), []
     slice_positions = {}
     for name, kind, v in ordered:
         p = ("Sequence", name)
+        if kind == "SpinMonitor":
+            ids = v.get("Particle IDs", [])
+            if len(ids) != len(set(ids)):
+                check.add((*p, "Particle IDs"), "spin.duplicate_ids", "粒子编号重复，同一粒子在每次采样时只记录一次", True)
+            if any(pid > check.total_particles for pid in ids):
+                check.add((*p, "Particle IDs"), "spin.unknown_ids", f"超过宏粒子总数 {check.total_particles} 的编号不会输出粒子历史", True)
         if kind == "Slicer" and v.get("Slice set") in check.slice_sets:
             valid_slices.add(v["Slice set"])
             slice_positions[v["Slice set"]] = v.get("S (m)")

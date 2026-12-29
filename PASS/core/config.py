@@ -126,7 +126,7 @@ class Config:
 
         from PASS.para.schema.beam_beam import load_beam_beam
         self.beam_beam_enabled, self.beam_beam_configurations = load_beam_beam([raw0] if beam1_path is None else [raw0, raw1])
-        from PASS.validation.relations import find_slice_usage_conflicts
+        from PASS.validation.relations import find_slice_usage_conflicts, find_spin_position_conflicts
         for beam_id, data in enumerate([raw0] if beam1_path is None else [raw0, raw1]):
             conflicts = find_slice_usage_conflicts(data,
                                                    beam_id=beam_id,
@@ -181,13 +181,26 @@ class Config:
             raise ValueError(f"The backend should be cpu or gpu, but now is {self.backend}")
 
         from PASS.para.schema.spin import require_cpu_spin_command, spin_settings
+        from PASS.utils.command_order import sort_commands
         for beam_id, data in enumerate(self.input_data):
             spin = spin_settings(data.get("spin tracking"))
             if spin is not None and (self.num_beam != 1 or self.space_charge[beam_id].enabled or self.beam_beam_enabled
                                      or self.electron_cloud[beam_id].enabled or self.intrabeam_scattering[beam_id].enabled):
                 raise ValueError("Spin tracking currently requires one beam and no collective or scattering effects")
-            for name, command in data["sequence"].items():
-                require_cpu_spin_command(command.get("command"), name, command, spin is not None, self.backend)
+            sequence = data["sequence"]
+            for name, command in sequence.items():
+                require_cpu_spin_command(command.get("command"),
+                                         name,
+                                         command,
+                                         spin is not None,
+                                         self.backend,
+                                         space_charge_enabled=self.space_charge[beam_id].enabled)
+            if spin is not None:
+                ordered = sort_commands([(name, command["command"], command) for name, command in sequence.items()], key=lambda row: row[2])
+                conflicts = find_spin_position_conflicts(ordered)
+                if conflicts:
+                    path, _, message = conflicts[0]
+                    raise ValueError(f"{path[1]}: {message}")
 
         self.particle_precision = data0.get("particle precision", "float64").lower()
         if self.particle_precision not in {"float32", "float64"}:

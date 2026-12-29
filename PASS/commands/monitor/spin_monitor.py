@@ -58,33 +58,40 @@ class SpinMonitor(Command):
 
         beam = sim.beams[self.beam_id]
         p = beam.particles
+        xp = p.xp
         initial_norm = np.linalg.norm(beam.spin_config.initial_spin)
-        host = np.asarray if p.xp is np else p.xp.asnumpy
+        selected_ids = xp.asarray(self.tags) if len(self.tags) else None
         for bunch in beam.bunches:
             region = slice(bunch.start_idx, bunch.end_idx)
-            ids = host(p.tag[region])
-            spins = host(p.spin[region])
+            ids = p.tag[region]
+            spins = p.spin[region]
             live = ids > 0
             vectors = spins[live]
             count = len(vectors)
             # Within a PASS bunch every macro has the same physical weight.
             if count:
-                if not np.isfinite(vectors).all():
+                if not xp.isfinite(vectors).all():
                     raise FloatingPointError("nonfinite spin in live particle at SpinMonitor")
                 avg = vectors.mean(axis=0, dtype=np.float64)
-                deviation = np.linalg.norm(vectors, axis=1)
-                metrics = (*avg, np.linalg.norm(avg), deviation.mean(), np.max(np.abs(deviation - initial_norm)))
+                norms = xp.linalg.norm(vectors, axis=1)
+                metrics = (*avg, xp.linalg.norm(avg), norms.mean(), xp.max(xp.abs(norms - initial_norm)))
+                if xp is not np:
+                    metrics = xp.asnumpy(xp.stack(metrics))
             else:
                 metrics = (float("nan"), ) * 6
             key = turn, self.s, bunch.harmonic_id
             self._writers[0].writerow((*key, count, bunch.ratio * count, *metrics, bunch.gamma, beam.spin_anomaly))
-            if len(self.tags):
-                keep = live & np.isin(ids, self.tags)
-                bg = (bunch.p0 / bunch.m0) * (1. + host(p.dp[region])[keep].astype(np.float64))
-                gamma = np.hypot(1., bg)
-                t = bunch.t0 - host(p.z[region])[keep].astype(np.float64) / (bunch.beta * const.c)
-                for pid, spin, energy, time in zip(ids[keep], spins[keep], gamma, t):
-                    self._writers[1].writerow((*key, pid, *spin, energy, time))
+            if count and selected_ids is not None:
+                # Gather in pool order. The float64 spin columns represent every int32 tag exactly.
+                keep = xp.flatnonzero(live & xp.isin(ids, selected_ids))
+                if len(keep):
+                    rows = xp.column_stack((ids[keep], spins[keep], p.dp[region][keep], p.z[region][keep]))
+                    if xp is not np:
+                        rows = xp.asnumpy(rows)
+                    gamma = np.hypot(1., (bunch.p0 / bunch.m0) * (1. + rows[:, 4]))
+                    t = bunch.t0 - rows[:, 5] / (bunch.beta * const.c)
+                    for row, energy, time in zip(rows, gamma, t):
+                        self._writers[1].writerow((*key, int(row[0]), *row[1:4], energy, time))
         for stream in self._files:
             stream.flush()
 
