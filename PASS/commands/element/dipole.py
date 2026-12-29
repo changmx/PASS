@@ -1228,7 +1228,8 @@ extern "C" __global__ void track_sbend(
     pass_real_t rkr_sf1 = 0, rkr_cf1 = 1, rkr_sm1 = 0, rkr_cm1 = 1;
     pass_real_t rkr_sf0 = 0, rkr_cf0 = 1, rkr_sm0 = 0, rkr_cm0 = 1;
     pass_real_t rkr_shf1 = 0, rkr_shm1 = 0, rkr_shf0 = 0, rkr_shm0 = 0;
-    if (fabs(h) > PASS_EPS) {
+    // The polar drift falls back to a straight drift only below the threshold.
+    if (fabs(h) >= PASS_EPS) {
         const double rkr_base = h * ds * (pass_real_t)0.25;
         const double z1 = pass_yoshida_z1;
         const double z0 = pass_yoshida_z0;
@@ -1406,7 +1407,7 @@ def launch_dipole(element, sim):
             blocks = (n + threads - 1) // threads
             args = (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(b.start_idx), np.int32(b.end_idx), real(b.beta),
                     real(b.beta * b.gamma), real(1.0 / ((1.0 + (b.beta * b.gamma)**2) * b.beta**2)),
-                    real(1.0 / element.h if abs(element.h) > const.eps else 0.0), np.float64(element.length / element.num_slice),
+                    real(1.0 / element.h if abs(element.h) >= const.eps else 0.0), np.float64(element.length / element.num_slice),
                     np.float64(element.length), real(element.k0l), real(element.h), real(element.k0), real(element.e1), real(element.e2),
                     real(np.sin(-element.e1)), real(np.cos(-element.e1)), real(np.sin(-element.e2)), real(np.cos(-element.e2)), real(element.hgap),
                     real(element.fint), real(element.fintx), real(element.s), np.int32(turn), np.int32(element.num_slice),
@@ -1460,7 +1461,7 @@ if (action == 3 || action == 4) {
 #ifdef PASS_BEND_SPIN
     const double px_body = action == 2 ? pxi + .5 * L * k0 * h * xi : pxi;
 #endif
-    pass_real_t rho = fabs(h) > PASS_EPS ? 1 / h : 0;
+    pass_real_t rho = fabs(h) >= PASS_EPS ? 1 / h : 0;
     const double base = h * L / 4.0;
     const double z1 = pass_yoshida_z1, z0 = pass_yoshida_z0;
     pass_real_t sf, cf, shf, sm, cm, shm;
