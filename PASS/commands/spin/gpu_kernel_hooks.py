@@ -202,42 +202,6 @@ struct PassSpin {
         if (edges)
             magnetic(px, py, dp, 0., 0., direction * (k * x * y + .5 * skew * (x * x - y * y)), false);
     }
-    __device__ void quad_body(
-        double u,
-        double pu,
-        double v,
-        double pv,
-        double dp,
-        double ct,
-        double st,
-        double K,
-        double L,
-        double px,
-        double py,
-        double px_final,
-        double py_final
-    ) {
-        double r = 1. + dp, w = sqrt(fabs(K)), a = w * L * .5;
-        double cu, su, cv, sv;
-        if (fabs(K) < 1.e-15) {
-            cu = cv = 1.;
-            su = sv = .5 * L;
-        } else if (K > 0.) {
-            cu = cos(a);
-            su = sin(a) / w;
-            cv = cosh(a);
-            sv = sinh(a) / w;
-        } else {
-            cu = cosh(a);
-            su = sinh(a) / w;
-            cv = cos(a);
-            sv = sin(a) / w;
-        }
-        double pum = -K * u * su * r + cu * pu, pvm = K * v * sv * r + cv * pv;
-        double pxm = ct * pum - st * pvm, pym = st * pum + ct * pvm;
-        thin_dipole(px, py, dp, pxm - px, pym - py);
-        thin_dipole(pxm, pym, dp, px_final - pxm, py_final - pym);
-    }
     __device__ void electric(
         double px,
         double py,

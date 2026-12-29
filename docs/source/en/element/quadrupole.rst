@@ -792,6 +792,12 @@ Special cases:
 
 For pure :math:`K_1+K_{1s}`, one matrix segment solves the chosen linear equations. Field errors or internal space charge add split interactions whose slicing and action nodes require convergence checks.
 
+Each matrix segment requires :math:`1+\delta>0` and a finite, positive
+:math:`p_s^2=(1+\delta)^2-p_x^2-p_y^2` at its entrance, midpoint and exit.
+PASS marks particles that violate this condition as lost, with or without
+spin tracking. These samples check the domain of the paraxial map.
+The recorded loss position does not locate an exact physical crossing.
+
 Spin in the MKM body
 ~~~~~~~~~~~~~~~~~~~~
 
