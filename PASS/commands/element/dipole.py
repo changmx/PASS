@@ -5,7 +5,7 @@ import numpy as np
 
 from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
-from PASS.commands.element.magnet_maps import _GpuBody, _compile_stage_kernel, _launch_multipole_bunch, _prepare_multipole_coefficients
+from PASS.commands.element.magnet_maps import FORWARD_MOMENTUM_CUDA, _GpuBody, _compile_stage_kernel, _launch_multipole_bunch, _prepare_multipole_coefficients, _invalid_thin_entry_cpu, _record_thin_losses_cpu
 from PASS.commands.spin.transport import spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd
@@ -71,7 +71,7 @@ class SBend(Command):
             self.fintx = self.fint
 
         self.is_ramping = kwargs.get("is ramping", False)
-        self.k0l_ramping_filepath = kwargs.get("k0l ramping filepath", None)
+        self.k0l_ramping_filepath = kwargs.get("k0l ramping file", kwargs.get("k0l ramping filepath"))
 
         self.num_slice = kwargs.get("num slices", 1)
         if self.num_slice < 1:
@@ -151,15 +151,18 @@ class SBend(Command):
             return
         body = _GpuBody(self, beam, bunch, turn)
         params = np.array([self.h, self.k0, self.e1, self.e2, self.hgap, self.fint, self.fintx, int(self.model == "rot-kick-rot")])
-        coeff = (params, np.zeros(1), np.zeros(1), np.ones(1))
         has_spin = getattr(beam.particles, "spin", None) is not None
+        # The nominal dipole already has its own fringe. Only add the distributed errors here.
+        coeff = (params, *_prepare_multipole_coefficients(self, [0.], [0.])) if has_spin else (params, np.zeros(1), np.zeros(1), np.ones(1))
         shadow = _bend_spin_stage_kernel(*body.key) if has_spin else None
         launch_stage = body.stage(_bend_stage_kernel(*body.key), coeff, use_double=True, spin_kernel=shadow)
+        # RKR samples the error field inside its first stage, at half the weak-focusing kick.
+        error_spin_beam = beam if has_spin and self.model != "rot-kick-rot" else None
 
         def launch(length, action):
             if self.field_errors.active and action in (0, 1):
                 launch_stage(length, 1)
-                self.field_errors.kick_gpu(beam.particles, bunch.start_idx, bunch.end_idx, length / self.length, beam=beam, bunch=bunch)
+                self.field_errors.kick_gpu(beam.particles, bunch.start_idx, bunch.end_idx, length / self.length, beam=error_spin_beam, bunch=bunch)
                 if action == 0:
                     launch_stage(length, 2)
             else:
@@ -177,11 +180,13 @@ class SBend(Command):
             # Thin lens: there is a field kick but no rotation of the design frame.
             p = beam.particles
             region = slice(bunch.start_idx, bunch.end_idx)
+            kn, ks = self.field_errors.combine([self.k0l], [0.])
+            invalid = _invalid_thin_entry_cpu(p, bunch, kn, ks)
             if spin is not None:
-                kn, ks = self.field_errors.combine([self.k0l], [0.])
                 spin.multipole_kick(p.x[region], p.px[region], p.y[region], p.py[region], p.dp[region], kn, ks)
             self._thin_kick_cpu(self.k0l, beam, bunch)
             self.field_errors.kick_cpu(p.x[region], p.px[region], p.y[region], p.py[region], p.tag[region])
+            _record_thin_losses_cpu(p, bunch, invalid, self.s, turn)
             return
 
         beta0 = bunch.beta
@@ -220,6 +225,12 @@ class SBend(Command):
 
         self._edge_entry_cpu(x, px, y, py, z, dp, tag, mask, self.e1, self.fint, self.hgap, self.k0, self.h, chi, beta0, gamma0, spin=spin)
 
+        # Absolute errors are distributed over the body in the magnet's local axes.
+        error_edges = spin is not None and spin.edges and self.field_errors.active
+        if error_edges:
+            kn, ks, _ = _prepare_multipole_coefficients(self, [0.], [0.])
+            spin.multipole_edge(x, px, y, py, dp, kn, ks, 1.)
+
         if self._sc_nodes:
             entry_lost = alive_before & (tag <= 0)
             p.lost_position[start:end][entry_lost] = self.s - self.length
@@ -237,6 +248,10 @@ class SBend(Command):
             alive_before = tag > 0
         else:
             ds = self.length / self.num_slice
+            # Without intervening errors the vertical field and p_y are constant throughout the body.
+            uniform_spin = spin is not None and self.model == "rot-kick-rot" and not self.field_errors.active and abs(self.k0) >= const.eps
+            if uniform_spin:
+                px_body = px.copy()
             for _ in range(self.num_slice):
                 if self.model == "drift-kick-drift-exact":
                     if self.integrator == "uniform":
@@ -248,7 +263,11 @@ class SBend(Command):
                         self._rkr_uniform_cpu(x, px, y, py, z, dp, tag, mask, ds, self.h, self.k0, chi, beta0, spin=spin)
                     elif self.integrator == "yoshida4":
                         self._rkr_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.h, self.k0, chi, beta0, spin=spin)
+            if uniform_spin:
+                spin.uniform_segment(1, px_body, py, dp, frame_angle=self.h * self.length, px_final=px)
 
+        if error_edges:
+            spin.multipole_edge(x, px, y, py, dp, kn, ks, -1.)
         self._edge_exit_cpu(x, px, y, py, z, dp, tag, mask, self.e2, self.fintx, self.hgap, self.k0, self.h, chi, beta0, gamma0, spin=spin)
 
         if not self._sc_nodes:
@@ -444,9 +463,9 @@ class SBend(Command):
         With zero field this reduces to a rotation of the reference frame."""
         b1 = k0 * chi
 
-        # The supplied angle already contains the entrance or exit sign.
+        # The geometric wedge rotation is the inverse of the face rotation.
         if abs(b1) < const.eps:
-            self._y_rotation_cpu(x, px, y, py, z, dp, tag, mask, theta, beta0, spin=spin)
+            self._y_rotation_cpu(x, px, y, py, z, dp, tag, mask, -theta, beta0, spin=spin)
             return
 
         gamma0 = 1.0 / np.sqrt(1.0 - beta0**2) if beta0 < 1.0 else 1e30
@@ -455,7 +474,6 @@ class SBend(Command):
         beta_over_beta0 = particle_beta / beta0
 
         momentum_ratio = 1.0 + dp
-        A = 1.0 / np.sqrt(momentum_ratio**2 - py**2)
         pz_sq = momentum_ratio**2 - px**2 - py**2
 
         valid = pz_sq > 0.0
@@ -480,19 +498,10 @@ class SBend(Command):
 
         new_x = (x * cos_theta + (x * px * np.sin(2.0 * theta) + sin_theta**2 * (2.0 * x * pz - b1 * x**2)) / denom_safe)
 
-        # phase_advance: stable arcsin difference, Eq. 1.105/1.131-1.136
-        arg_px = A * px
-        arg_new_px = A * new_px
-        arg_px = np.clip(arg_px, -1.0, 1.0)
-        arg_new_px = np.clip(arg_new_px, -1.0, 1.0)
-        phase_advance = np.arcsin(arg_px) - np.arcsin(arg_new_px)
-
-        # delta_y: Eq. 1.198
-        b1_safe = b1 if abs(b1) > const.eps else const.eps
-        delta_y = py * (theta + phase_advance) / b1_safe
-
-        # path_length: Eq. 1.201
-        path_length = momentum_ratio * (theta + phase_advance) / b1_safe
+        # Evaluate theta + D via its half-angle to retain the small field contribution.
+        field_angle = 2. * np.arctan2(b1 * x * sin_theta, denom_safe)
+        delta_y = py * field_angle / b1
+        path_length = momentum_ratio * field_angle / b1
         if spin is not None:
             spin.uniform_segment(1, px, py, dp, b1 * path_length, theta)
 
@@ -663,21 +672,26 @@ class SBend(Command):
     def _rkr_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, h, k0, chi, beta0, on_center=None, spin=None):
         """Single DKD step for rot-kick-rot model."""
 
-        def advance(length):
-            if spin is not None and abs(k0) >= const.eps and abs(length) >= const.eps:
-                px_in, py_in = px.copy(), py.copy()
-                z_in = z.astype(np.float64, copy=True)
-                self._rkr_drift_cpu(length, x, px, y, py, z, dp, tag, mask, beta0, h, k0, chi)
-                spin.bend_body(length, h, k0 * chi, px_in, py_in, dp, z_in, z)
-            else:
-                self._rkr_drift_cpu(length, x, px, y, py, z, dp, tag, mask, beta0, h, k0, chi)
-
-        advance(ds * 0.5)
+        # Split only the spin sampling. At fixed x and y the momentum kicks commute, spin rotations need not.
+        split_spin = spin is not None and self.field_errors.active and abs(k0) >= const.eps
+        if split_spin:
+            px_in = px.copy()
+        self._rkr_drift_cpu(ds * 0.5, x, px, y, py, z, dp, tag, mask, beta0, h, k0, chi)
         self._rkr_kick_cpu(ds, x, px, y, py, z, dp, tag, mask, h, k0, chi, beta0)
-        self.field_errors.kick_cpu(x, px, y, py, tag, ds / self.length, spin=spin, dp=dp)
+        if split_spin:
+            half_focus = .5 * ds * chi * k0 * h * x
+            px_mid = px + half_focus
+            spin.uniform_segment(1, px_in, py, dp, frame_angle=h * ds * .5, px_final=px_mid)
+            scale = ds / self.length
+            spin.multipole_kick(x, px_mid, y, py, dp, self.field_errors.knl * scale, self.field_errors.ksl * scale)
+        self.field_errors.kick_cpu(x, px, y, py, tag, ds / self.length, spin=None if split_spin else spin, dp=dp)
         if on_center is not None:
             on_center()
-        advance(ds * 0.5)
+        if split_spin:
+            px_in = px + half_focus
+        self._rkr_drift_cpu(ds * 0.5, x, px, y, py, z, dp, tag, mask, beta0, h, k0, chi)
+        if split_spin:
+            spin.uniform_segment(1, px_in, py, dp, frame_angle=h * ds * .5, px_final=px)
 
     def _rkr_uniform_cpu(self, x, px, y, py, z, dp, tag, mask, ds, h, k0, chi, beta0, on_center=None, spin=None):
         """Apply one symmetric rot-kick-rot slice."""
@@ -747,7 +761,7 @@ using pass_high_precision_t = double;
 #define PASS_DIPOLE_INLINE __forceinline__
 '''
 
-DIPOLE_BODY = r'''
+DIPOLE_BODY = FORWARD_MOMENTUM_CUDA + r'''
 __device__ PASS_DIPOLE_INLINE bool d_drift(
     pass_real_t& x,
     pass_real_t& px,
@@ -934,7 +948,7 @@ __device__ PASS_DIPOLE_INLINE bool d_wedge(
     if (tag <= 0)
         return false;
     if (fabs(k0) < PASS_EPS)
-        return d_yrot(x, px, y, z, py, dp, tag, lp, lt, i, theta, sin_angle, cos_angle, beta0, time_factor, s0, turn);
+        return d_yrot(x, px, y, z, py, dp, tag, lp, lt, i, -theta, -sin_angle, cos_angle, beta0, time_factor, s0, turn);
     pass_real_t momentum_ratio = (pass_real_t)1 + dp;
     pass_real_t pz_squared = momentum_ratio * momentum_ratio - px * px - py * py;
     if (!(pz_squared > (pass_real_t)0)) {
@@ -955,14 +969,11 @@ __device__ PASS_DIPOLE_INLINE bool d_wedge(
     if (fabs(denominator) < PASS_EPS)
         denominator = PASS_EPS;
     pass_real_t new_x = x * cos_theta + (x * px * sin_2theta + sin_theta * sin_theta * ((pass_real_t)2 * x * pz - k0 * x * x)) / denominator;
-    pass_real_t inv_transverse_momentum = (pass_real_t)1 / sqrt(momentum_ratio * momentum_ratio - py * py);
-    pass_real_t phase_advance = asin(fmax((pass_real_t)-1, fmin((pass_real_t)1, inv_transverse_momentum * px))) -
-                                asin(fmax((pass_real_t)-1, fmin((pass_real_t)1, inv_transverse_momentum * new_px)));
-    pass_real_t safe_strength = (fabs(k0) > PASS_EPS) ? k0 : PASS_EPS;
+    pass_real_t field_angle = (pass_real_t)2 * atan2(k0 * x * sin_theta, denominator);
     x = new_x;
     px = new_px;
-    y += py * (theta + phase_advance) / safe_strength;
-    z -= momentum_ratio * (theta + phase_advance) / safe_strength * beta0_over_beta;
+    y += py * field_angle / k0;
+    z -= momentum_ratio * field_angle / k0 * beta0_over_beta;
     return true;
 }
 
@@ -1188,6 +1199,13 @@ extern "C" __global__ void track_sbend(
     bool alive = true;
 #if PASS_DIPOLE_THIN
     {
+        double px_out = (double)pxi - k0l;
+        if (!pass_forward_momentum(pxi, pyi, dpi) || !pass_forward_momentum(px_out, pyi, dpi) ||
+            !pass_forward_momentum((pass_bend_particle_t)px_out, pyi, dpi)) {
+            ti = -abs(ti);
+            lp[i] = s0;
+            lt[i] = turn;
+        }
         pxi -= k0l;
         x[i] = xi;
         px[i] = pxi;
@@ -1231,6 +1249,9 @@ extern "C" __global__ void track_sbend(
         alive = d_fringe(xi, pxi, yi, pyi, zi, dpi, ti, lp, lt, i, fint, hgap, k0, beta0, time_factor, s0, turn);
     if (alive && fabs(e1) > PASS_EPS)
         alive = d_wedge(xi, pxi, yi, zi, pyi, dpi, ti, lp, lt, i, -e1, k0, e1_s, e1_c, beta0, beta0_over_beta, time_factor, s0, turn);
+#if defined(PASS_BEND_SPIN) && PASS_DIPOLE_MODEL == 1
+    const double px_body = pxi;
+#endif
     for (int slice_index = 0; slice_index < slices && alive; ++slice_index) {
 #if PASS_DIPOLE_MODEL == 0
 #if PASS_DIPOLE_INTEGRATOR == 0
@@ -1290,6 +1311,10 @@ extern "C" __global__ void track_sbend(
 #endif
 #endif
     }
+#if defined(PASS_BEND_SPIN) && PASS_DIPOLE_MODEL == 1
+    if (alive && fabs(k0) >= PASS_EPS)
+        sp.bend(px_body, pxi, pyi, dpi, h * L);
+#endif
     if (fabs(e2) > PASS_EPS)
         alive = d_wedge(xi, pxi, yi, zi, pyi, dpi, ti, lp, lt, i, -e2, k0, e2_s, e2_c, beta0, beta0_over_beta, time_factor, s0, turn);
     if (alive && fabs(k0) > PASS_EPS)
@@ -1317,21 +1342,12 @@ def _spin_dipole_source(source):
                  "    double pyi_before=py, yi_before=y;\n    x += (pass_real_t)0.5 * x_kick * new_y * new_y;")
     source = sub(source, "    y = new_y;\n    z += beta0",
                  "    if(sp.edges) sp.magnetic(px,.5*(pyi_before+py),dp,0.,0.,k0*.5*(yi_before+new_y),false);\n    y = new_y;\n    z += beta0")
-    source = sub(
-        source, "    x = new_x;\n    px = new_px;\n    y += py * (theta + phase_advance)",
-        "    sp.uniform_y(px,py,dp,momentum_ratio*(theta+phase_advance),theta);\n    x = new_x;\n    px = new_px;\n    y += py * (theta + phase_advance)"
-    )
-    source = sub(source, "    const double first_polar_drift = yoshida_z1 * L",
-                 "    double px_in=px, z_in=z;\n    const double first_polar_drift = yoshida_z1 * L")
-    source = sub(
-        source,
-        "    return d_polar(x, px, y, z, py, dp, tag, lp, lt, i, first_polar_drift, h, rho, sin_first, cos_first, sin_half_first, beta0, beta0_over_beta,\n                   reference_beta_gamma, s0, turn);",
-        "    bool ok=d_polar(x, px, y, z, py, dp, tag, lp, lt, i, first_polar_drift, h, rho, sin_first, cos_first, sin_half_first, beta0, beta0_over_beta, reference_beta_gamma, s0, turn);\n    if(ok) sp.bend(L,h,k0,px_in,py,dp,z_in,z,beta0);\n    return ok;"
-    )
+    source = sub(source, "    x = new_x;\n    px = new_px;\n    y += py * field_angle",
+                 "    sp.uniform_y(px,py,dp,-field_angle,theta-field_angle);\n    x = new_x;\n    px = new_px;\n    y += py * field_angle")
     source = sub(source, "    d_kick(px, z, x, dp, L, h, k0, beta0, beta0_over_beta);",
                  "    sp.bend_dkd(L,h,k0,x,px,py,dp);\n    d_kick(px, z, x, dp, L, h, k0, beta0, beta0_over_beta);")
-    source = sub(source, "        pxi -= k0l;", "        sp.magnetic(pxi,pyi,dpi,0.,k0l,0.,true);\n        pxi -= k0l;")
-    for name in ("d_yrot", "d_fringe", "d_wedge", "d_rkr_drift", "d_dkd"):
+    source = sub(source, "        pxi -= k0l;", "        sp.thin_dipole(pxi,pyi,dpi,-k0l,0.);\n        pxi -= k0l;")
+    for name in ("d_yrot", "d_fringe", "d_wedge", "d_dkd"):
         source = add_parameter(source, name, "PassSpin& sp", "sp")
     return source
 
@@ -1341,7 +1357,7 @@ def _get_fused_spin_kernel(dtype, model, integrator, thin):
     import cupy as cp
     from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, extend_main, readonly_shadow
     source = readonly_shadow(extend_main(_spin_dipole_source(DIPOLE_BODY), "track_sbend", "i"))
-    options = ("--std=c++14", f"-DPASS_USE_FLOAT={int(np.dtype(dtype).itemsize==4)}", f"-DPASS_DIPOLE_MODEL={model}",
+    options = ("--std=c++14", "-DPASS_BEND_SPIN", f"-DPASS_USE_FLOAT={int(np.dtype(dtype).itemsize==4)}", f"-DPASS_DIPOLE_MODEL={model}",
                f"-DPASS_DIPOLE_INTEGRATOR={integrator}", f"-DPASS_DIPOLE_THIN={thin}")
     if np.dtype(dtype).itemsize == 8:
         options += ("--maxrregcount=160", )
@@ -1416,7 +1432,15 @@ if (action == 3 || action == 4) {
             alive = d_fringe(xi, pxi, yi, pyi, zi, dpi, ti, lp, lt, i, params[5], params[4], k0, beta0, time_factor, s0, turn);
         if (alive && fabs(e) > PASS_EPS)
             alive = d_wedge(xi, pxi, yi, zi, pyi, dpi, ti, lp, lt, i, -e, k0, sn, cs, beta0, beta0_over_beta, time_factor, s0, turn);
+#ifdef PASS_BEND_SPIN
+        if (alive && sp.edges)
+            sp.poly(xi, pxi, yi, pyi, dpi, kn, ks, inv, order, 1., true);
+#endif
     } else {
+#ifdef PASS_BEND_SPIN
+        if (sp.edges)
+            sp.poly(xi, pxi, yi, pyi, dpi, kn, ks, inv, order, -1., true);
+#endif
         if (fabs(e) > PASS_EPS)
             alive = d_wedge(xi, pxi, yi, zi, pyi, dpi, ti, lp, lt, i, -e, k0, sn, cs, beta0, beta0_over_beta, time_factor, s0, turn);
         if (alive && fabs(k0) > PASS_EPS)
@@ -1433,6 +1457,9 @@ if (action == 3 || action == 4) {
     if (action != 1 && alive)
         d_drift(xi, pxi, yi, pyi, zi, dpi, ti, lp, lt, i, L / 2, beta0_over_beta, reference_beta_gamma, s0, turn);
 } else {
+#ifdef PASS_BEND_SPIN
+    const double px_body = action == 2 ? pxi + .5 * L * k0 * h * xi : pxi;
+#endif
     pass_real_t rho = fabs(h) > PASS_EPS ? 1 / h : 0;
     const double base = h * L / 4.0;
     const double z1 = pass_yoshida_z1, z0 = pass_yoshida_z0;
@@ -1446,8 +1473,17 @@ if (action == 3 || action == 4) {
             pxi -= L * k0 * h * xi;
     }
     if (action != 1 && alive)
-        d_rkr_drift(xi, pxi, yi, zi, pyi, dpi, ti, lp, lt, i, L / 2, h, k0, beta0, beta0_over_beta, reference_beta_gamma, rho, sf, cf, shf, sm, cm,
-                    shm, s0, turn);
+        alive = d_rkr_drift(xi, pxi, yi, zi, pyi, dpi, ti, lp, lt, i, L / 2, h, k0, beta0, beta0_over_beta, reference_beta_gamma, rho, sf, cf, shf,
+                            sm, cm, shm, s0, turn);
+#ifdef PASS_BEND_SPIN
+    if (alive) {
+        const double px_end = action == 1 ? pxi + .5 * L * k0 * h * xi : pxi;
+        if (fabs(k0) >= PASS_EPS)
+            sp.bend(px_body, px_end, pyi, dpi, h * L * (action == 0 ? 1. : .5));
+        if (action == 1)
+            sp.poly(xi, px_end, yi, pyi, dpi, kn, ks, inv, order, L, false);
+    }
+#endif
 }
 """
 
@@ -1464,11 +1500,11 @@ def _bend_spin_stage_kernel(dtype, device):
     from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, extend_main, append_call_argument, readonly_shadow, replace_once
     element = extend_main(_spin_dipole_source(DIPOLE_BODY), "track_sbend", "i")
     action = _GPU_STAGE_BEND
-    for name in ("d_yrot", "d_fringe", "d_wedge", "d_rkr_drift"):
+    for name in ("d_yrot", "d_fringe", "d_wedge"):
         action = append_call_argument(action, name, "sp")
     action = replace_once(action, "        if (alive)\n            d_kick(pxi, zi, xi, dpi, L, h, k0, beta0, beta0_over_beta);",
                           "        if(alive) {sp.bend_dkd(L,h,k0,xi,pxi,pyi,dpi);d_kick(pxi,zi,xi,dpi,L,h,k0,beta0,beta0_over_beta);}")
     stage = extend_main(_GPU_STAGE_HEADER + action + _GPU_STAGE_FOOTER, "internal_stage", "i")
     particle = "float" if np.dtype(dtype).itemsize == 4 else "double"
     source = f"typedef {particle} pass_particle_t;\n" + CUDA_REAL_PREAMBLE + SPIN_CUDA + readonly_shadow(element + stage)
-    return cp.RawKernel(source, "internal_stage", options=("--std=c++17", "-DPASS_USE_FLOAT=0"))
+    return cp.RawKernel(source, "internal_stage", options=("--std=c++17", "-DPASS_USE_FLOAT=0", "-DPASS_BEND_SPIN"))

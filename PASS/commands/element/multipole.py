@@ -6,7 +6,7 @@ from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
 from PASS.commands.element.fringe import _MagnetFringe
 from PASS.commands.element.ramping import configure_magnet_ramping, refresh_magnet_strengths, update_magnet_strengths
-from PASS.commands.element.magnet_maps import _GpuBody, _apply_multipole_kick_cpu, _launch_multipole_bunch, _prepare_multipole_coefficients
+from PASS.commands.element.magnet_maps import _GpuBody, _apply_multipole_kick_cpu, _launch_multipole_bunch, _prepare_multipole_coefficients, _invalid_thin_entry_cpu, _record_thin_losses_cpu
 from PASS.commands.spin.transport import multipole_end, spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd
@@ -227,9 +227,11 @@ class Multipole(Command):
 
         if not self.is_thick:
             knl, ksl, _, _ = self._effective_strengths()
+            invalid = _invalid_thin_entry_cpu(p, bunch, knl, ksl)
             if spin is not None:
                 spin.multipole_kick(x, px, y, py, dp, knl, ksl)
             self._multipole_kick_cpu(knl, ksl, x, px, y, py, tag, mask, chi)
+            _record_thin_losses_cpu(p, bunch, invalid, self.s, turn)
             return
 
         if self._sc_nodes:

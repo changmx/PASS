@@ -10,6 +10,36 @@ from PASS.utils.constants import const, _build_yoshida_cuda_constants
 from PASS.utils.slicing import run_body_slices
 
 
+def _invalid_thin_entry_cpu(p, bunch, normal, skew):
+    """Check the incoming direction and the unrounded exit of a pure dipole."""
+    region = slice(bunch.start_idx, bunch.end_idx)
+    px, py, dp = (np.asarray(v[region], dtype=np.float64) for v in (p.px, p.py, p.dp))
+    with np.errstate(invalid="ignore", over="ignore"):
+        momentum_ratio = 1. + dp
+        ps_sq = momentum_ratio**2 - px**2 - py**2
+        invalid = (momentum_ratio <= 0.) | (ps_sq <= 0.) | ~np.isfinite(ps_sq)
+        if not np.any(normal[1:]) and not np.any(skew[1:]):
+            # The analytic magnetic rotation needs a real exit before storage rounding.
+            px_out = px - normal[0] if len(normal) else px
+            py_out = py + skew[0] if len(skew) else py
+            ps_sq = momentum_ratio**2 - px_out**2 - py_out**2
+            invalid |= (ps_sq <= 0.) | ~np.isfinite(ps_sq)
+    return invalid
+
+
+def _record_thin_losses_cpu(p, bunch, invalid, position, turn):
+    """A later drift or energy gain must not conceal an invalid thin kick."""
+    region = slice(bunch.start_idx, bunch.end_idx)
+    tag = p.tag[region]
+    px, py, dp = (np.asarray(v[region], dtype=np.float64) for v in (p.px, p.py, p.dp))
+    with np.errstate(invalid="ignore", over="ignore"):
+        ps_sq = (1. + dp)**2 - px**2 - py**2
+    lost = (tag > 0) & (invalid | (ps_sq <= 0.) | ~np.isfinite(ps_sq))
+    tag[lost] = -tag[lost]
+    p.lost_position[region][lost] = position
+    p.lost_turn[region][lost] = turn
+
+
 def _apply_multipole_kick_cpu(knl, ksl, inv_fact, x, px, y, py, tag, scale=1.0):
     """Horner kick for integrated strengths; p_x=P_x/P0 and p_y=P_y/P0."""
     active = tag > 0
@@ -36,7 +66,19 @@ using pass_real_t = double;
 #define PASS_EPS ((pass_real_t){const.eps:.17g})
 '''
 
-MULTIPOLE_KERNEL_BODY = FRINGE_CUDA + r'''
+FORWARD_MOMENTUM_CUDA = r'''
+__device__ __forceinline__ bool pass_forward_momentum(
+    double px,
+    double py,
+    double dp
+) {
+    double momentum_ratio = 1. + dp;
+    double ps_sq = momentum_ratio * momentum_ratio - px * px - py * py;
+    return momentum_ratio > 0. && ps_sq > 0. && isfinite(ps_sq);
+}
+'''
+
+MULTIPOLE_KERNEL_BODY = FRINGE_CUDA + FORWARD_MOMENTUM_CUDA + r'''
 __device__ __forceinline__ bool pass_drift(
     pass_real_t& x,
     pass_real_t& px,
@@ -80,9 +122,10 @@ __device__ __forceinline__ bool pass_drift(
     return true;
 }
 
+template <class T>
 __device__ __forceinline__ void pass_kick(
-    pass_real_t& px,
-    pass_real_t& py,
+    T& px,
+    T& py,
     pass_real_t x,
     pass_real_t y,
     const pass_real_t* __restrict__ knl,
@@ -183,7 +226,16 @@ extern "C" __global__ void track_multipole_dkd(
     }
 
     if (mode == 0) {
-        pass_kick(pxi, pyi, xi, yi, knl, ksl, inv_fact, order, (pass_real_t)1);
+        double px_out = pxi, py_out = pyi;
+        pass_kick(px_out, py_out, xi, yi, knl, ksl, inv_fact, order, (pass_real_t)1);
+        if (!pass_forward_momentum(pxi, pyi, dpi) || !pass_forward_momentum(px_out, py_out, dpi) ||
+            !pass_forward_momentum((pass_real_t)px_out, (pass_real_t)py_out, dpi)) {
+            ti = -abs(ti);
+            lost_position[index] = s_position;
+            lost_turn[index] = turn;
+        }
+        pxi = px_out;
+        pyi = py_out;
     } else if (mode == 2) {
         alive = pass_drift(xi, pxi, yi, pyi, zi, dpi, ti, lost_position, lost_turn, index, L, reference_beta_gamma, inv_gamma, s_position, turn);
     } else {
@@ -205,7 +257,7 @@ extern "C" __global__ void track_multipole_dkd(
         }
     }
 
-    if (alive) {
+    if (alive && ti > 0) {
         pass_real_t xb = xi, pxb = pxi, yb = yi, pyb = pyi, zb = zi;
         if (!pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, knl, ksl, inv_fact, order, fringe, frngmax, kill, f1, f2, false)) {
             xi = xb;
@@ -329,10 +381,7 @@ def _spin_multipole_source():
         s, "    alive = pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, knl, ksl, inv_fact, order, fringe, frngmax, kill, f1, f2, true);",
         "    if(sp.edges && mode!=0 && !(kill&1)) sp.poly(xi,pxi,yi,pyi,dpi,knl,ksl,inv_fact,order,1.,true);\n    alive = pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, knl, ksl, inv_fact, order, fringe, frngmax, kill, f1, f2, true);"
     )
-    s = sub(
-        s, "        pass_kick(pxi, pyi, xi, yi, knl, ksl, inv_fact, order, (pass_real_t)1);",
-        "        sp.poly(xi,pxi,yi,pyi,dpi,knl,ksl,inv_fact,order,1.,false);\n        pass_kick(pxi, pyi, xi, yi, knl, ksl, inv_fact, order, (pass_real_t)1);"
-    )
+    s = sub(s, "    if (mode == 0) {", "    if (mode == 0) {\n        sp.poly(xi,pxi,yi,pyi,dpi,knl,ksl,inv_fact,order,1.,false,true);")
     s = sub(
         s, "    if (alive) {\n        x[index] = xi;",
         "    if(alive && ti>0 && sp.edges && mode!=0 && !(kill&2)) sp.poly(xi,pxi,yi,pyi,dpi,knl,ksl,inv_fact,order,-1.,true);\n    if (alive) {\n        x[index] = xi;"

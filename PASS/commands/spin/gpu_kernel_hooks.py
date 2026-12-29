@@ -88,39 +88,62 @@ struct PassSpin {
         double factor = g + 1. / gamma, scale = -gamma / ps;
         rot(scale * (factor * bx - projection * vx), scale * (factor * by - projection * vy) + frame_y, scale * (factor * bs - projection * vs));
     }
-    __device__ void uniform_y(
+    __device__ void thin_dipole(
         double px,
         double py,
         double dp,
-        double field_path,
-        double frame_angle
+        double dpx,
+        double dpy
     ) {
         double ps, gamma, vx, vy, vs;
         if (!kin(px, py, dp, ps, gamma, vx, vy, vs))
             return;
-        double phi = -field_path / (1. + dp);
-        double projection = g * gamma * gamma / (gamma + 1.) * vy;
-        rot(-phi * projection * vx, phi * (g * gamma - projection * vy), -phi * projection * vs);
-        rot(0., phi + frame_angle, 0.);
+        double momentum_ratio = 1. + dp, px_final = px + dpx, py_final = py + dpy;
+        double ps_final_sq = momentum_ratio * momentum_ratio - px_final * px_final - py_final * py_final;
+        if (!(ps_final_sq > 0. && isfinite(ps_final_sq))) {
+            invalid();
+            return;
+        }
+        double kick = hypot(dpx, dpy);
+        if (kick == 0.)
+            return;
+        double scale = 2. * atan2(kick, ps + sqrt(ps_final_sq)) / kick;
+        double ax = -dpy * scale, ay = dpx * scale;
+        double projection = gamma / (gamma + 1.) * (ax * vx + ay * vy);
+        double factor = g * gamma;
+        rot(factor * (ax - projection * vx), factor * (ay - projection * vy), -factor * projection * vs);
+        rot(ax, ay, 0.);
     }
-    __device__ void bend(
-        double L,
-        double h,
-        double k,
+    __device__ void uniform_y(
         double px,
         double py,
         double dp,
-        double zo,
-        double z,
-        double beta0
+        double orbit_angle,
+        double local_angle
     ) {
-        if (k == 0.) {
-            rot(0., h * L, 0.);
+        double ps, gamma, vx, vy, vs;
+        if (!kin(px, py, dp, ps, gamma, vx, vy, vs))
+            return;
+        double projection = g * gamma * gamma / (gamma + 1.) * vy;
+        rot(-orbit_angle * projection * vx, orbit_angle * (g * gamma - projection * vy), -orbit_angle * projection * vs);
+        rot(0., local_angle, 0.);
+    }
+    __device__ void bend(
+        double px,
+        double px_out,
+        double py,
+        double dp,
+        double frame_angle
+    ) {
+        const double momentum_ratio = 1. + dp;
+        const double ps_sq = momentum_ratio * momentum_ratio - px * px - py * py;
+        const double ps_out_sq = momentum_ratio * momentum_ratio - px_out * px_out - py * py;
+        if (!(ps_sq > 0. && ps_out_sq > 0.)) {
+            invalid();
             return;
         }
-        double u = bg * (1. + dp);
-        double path = (L - (z - zo)) * u / hypot(1., u) / beta0;
-        uniform_y(px, py, dp, k * path, h * L);
+        const double local_angle = 2. * atan2(px_out - px, sqrt(ps_sq) + sqrt(ps_out_sq));
+        uniform_y(px, py, dp, local_angle - frame_angle, local_angle);
     }
     __device__ void bend_dkd(
         double L,
@@ -146,10 +169,14 @@ struct PassSpin {
         const T* inv,
         int order,
         double scale,
-        bool primitive
+        bool primitive,
+        bool thin = false
     ) {
         double re = 0., im = 0.;
+        bool pure_dipole = thin;
         for (int n = order; n >= 0; --n) {
+            if (n > 0 && (kn[n] != 0. || ks[n] != 0.))
+                pure_dipole = false;
             double f = (double)inv[n] * scale / (primitive ? n + 1. : 1.);
             double v = re * x - im * y + (double)kn[n] * f;
             im = re * y + im * x + (double)ks[n] * f;
@@ -157,6 +184,8 @@ struct PassSpin {
         }
         if (primitive)
             magnetic(px, py, dp, 0., 0., re * y + im * x, false);
+        else if (pure_dipole)
+            thin_dipole(px, py, dp, -re, im);
         else
             magnetic(px, py, dp, im, re, 0., true);
     }
@@ -183,8 +212,10 @@ struct PassSpin {
         double st,
         double K,
         double L,
-        double k,
-        double skew
+        double px,
+        double py,
+        double px_final,
+        double py_final
     ) {
         double r = 1. + dp, w = sqrt(fabs(K)), a = w * L * .5;
         double cu, su, cv, sv;
@@ -202,10 +233,10 @@ struct PassSpin {
             cv = cos(a);
             sv = sin(a) / w;
         }
-        double um = cu * u + su * pu / r, vm = cv * v + sv * pv / r;
         double pum = -K * u * su * r + cu * pu, pvm = K * v * sv * r + cv * pv;
-        double x = ct * um - st * vm, y = st * um + ct * vm;
-        magnetic(ct * pum - st * pvm, st * pum + ct * pvm, dp, L * (k * y + skew * x), L * (k * x - skew * y), 0., false);
+        double pxm = ct * pum - st * pvm, pym = st * pum + ct * pvm;
+        thin_dipole(px, py, dp, pxm - px, pym - py);
+        thin_dipole(pxm, pym, dp, px_final - pxm, py_final - pym);
     }
     __device__ void electric(
         double px,

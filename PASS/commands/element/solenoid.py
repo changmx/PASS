@@ -5,7 +5,7 @@ import numpy as np
 
 from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
-from PASS.commands.element.magnet_maps import _GpuBody, _compile_stage_kernel, _launch_multipole_bunch
+from PASS.commands.element.magnet_maps import _GpuBody, _compile_stage_kernel, _launch_multipole_bunch, _invalid_thin_entry_cpu, _record_thin_losses_cpu
 from PASS.para.schema.spin import physical_solenoid_field
 from PASS.commands.spin.transport import spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
@@ -217,9 +217,11 @@ class Solenoid(Command):
         if not self.is_thick:
             # The axial field has no thin kick; integrated transverse components do.
             if self.has_multipoles:
+                invalid = _invalid_thin_entry_cpu(p, bunch, self.knl, self.ksl)
                 if spin is not None:
                     spin.multipole_kick(x, px, y, py, dp, self.knl, self.ksl)
                 self._multipole_kick_cpu(self.knl, self.ksl, x, px, y, py, tag, mask, chi)
+                _record_thin_losses_cpu(p, bunch, invalid, self.s, turn)
             return
 
         # One physical fringe at each end, not one at each numerical slice.

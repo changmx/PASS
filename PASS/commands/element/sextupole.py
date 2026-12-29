@@ -5,7 +5,7 @@ import numpy as np
 from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
 from PASS.commands.element.fringe import _MagnetFringe
-from PASS.commands.element.magnet_maps import _GpuBody, _launch_multipole_bunch, _prepare_multipole_coefficients
+from PASS.commands.element.magnet_maps import _GpuBody, _launch_multipole_bunch, _prepare_multipole_coefficients, _invalid_thin_entry_cpu, _record_thin_losses_cpu
 from PASS.commands.element.ramping import configure_magnet_ramping, refresh_magnet_strengths, update_magnet_strengths
 from PASS.commands.spin.transport import multipole_end, spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
@@ -186,11 +186,13 @@ class Sextupole(Command):
         mask = (tag > 0).astype(np.float64)
 
         if not self.is_thick:
+            knl, ksl = self.field_errors.combine([0., 0., self.k2l], [0., 0., self.k2sl])
+            invalid = _invalid_thin_entry_cpu(p, bunch, knl, ksl)
             if spin is not None:
-                knl, ksl = self.field_errors.combine([0., 0., self.k2l], [0., 0., self.k2sl])
                 spin.multipole_kick(x, px, y, py, dp, knl, ksl)
             self._sextupole_kick_cpu(self.k2l, self.k2sl, x, px, y, py, tag, mask, chi)
             self.field_errors.kick_cpu(x, px, y, py, tag)
+            _record_thin_losses_cpu(p, bunch, invalid, self.s, turn)
             return
 
         if self._sc_nodes:

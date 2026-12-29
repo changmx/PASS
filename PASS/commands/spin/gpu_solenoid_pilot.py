@@ -46,8 +46,10 @@ __device__ void edge_rotate(
 ) {
     double ux = px + .25 * ks * y, uy = py - .25 * ks * x;
     double uz2 = r * r - ux * ux - uy * uy;
-    if (!(uz2 > 0.))
+    if (!(uz2 > 0. && isfinite(uz2))) {
+        sx = sy = ss = nan("");
         return;
+    }
     double uz = sqrt(uz2), gamma = hypot(1., beta_gamma * r);
     double bx = -.5 * direction * ks * x, by = -.5 * direction * ks * y;
     double vx = beta_gamma * ux / gamma, vy = beta_gamma * uy / gamma, vs = beta_gamma * uz / gamma;
@@ -80,8 +82,10 @@ extern "C" __global__ void track_solenoid_spin_pilot(
     double xi = x[i], yi = y[i], pxi = px[i], pyi = py[i];
     double ux = pxi + .5 * ks * yi, uy = pyi - .5 * ks * xi;
     double uz2 = r * r - ux * ux - uy * uy;
-    if (!(r > 0. && uz2 > 0.))
+    if (!(r > 0. && uz2 > 0. && isfinite(uz2))) {
+        spin[3 * i] = spin[3 * i + 1] = spin[3 * i + 2] = nan("");
         return;
+    }
     double sx = spin[3 * i], sy = spin[3 * i + 1], ss = spin[3 * i + 2];
     if (use_edges)
         edge_rotate(sx, sy, ss, xi, yi, pxi, pyi, r, ks, beta_gamma, anomaly, stage == 0 ? 1. : -1.);

@@ -6,7 +6,7 @@ import numpy as np
 from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
 from PASS.commands.element.fringe import FRINGE_CUDA, _MagnetFringe
-from PASS.commands.element.magnet_maps import _GpuBody, _launch_multipole_bunch, _prepare_multipole_coefficients
+from PASS.commands.element.magnet_maps import _GpuBody, _launch_multipole_bunch, _prepare_multipole_coefficients, _invalid_thin_entry_cpu, _record_thin_losses_cpu
 from PASS.commands.element.ramping import configure_magnet_ramping, refresh_magnet_strengths, update_magnet_strengths
 from PASS.commands.spin.transport import multipole_end, spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
@@ -164,7 +164,7 @@ class Quadrupole(Command):
         return True
 
     def _gpu_spin_edge(self, beam, bunch, entrance):
-        if self.fringe_maps.kill & (1 if entrance else 2):
+        if not self.is_thick or self.fringe_maps.kill & (1 if entrance else 2):
             return
         import cupy as cp
         from PASS.commands.element.magnet_maps import _upload_coefficients
@@ -232,11 +232,13 @@ class Quadrupole(Command):
         mask = (tag > 0).astype(np.float64)
 
         if not self.is_thick:
+            knl, ksl = self.field_errors.combine([0., self.k1l], [0., self.k1sl])
+            invalid = _invalid_thin_entry_cpu(p, bunch, knl, ksl)
             if spin is not None:
-                knl, ksl = self.field_errors.combine([0., self.k1l], [0., self.k1sl])
                 spin.multipole_kick(x, px, y, py, dp, knl, ksl)
             self._quadrupole_kick_cpu(self.k1l, self.k1sl, x, px, y, py, tag, mask, chi)
             self.field_errors.kick_cpu(x, px, y, py, tag)
+            _record_thin_losses_cpu(p, bunch, invalid, self.s, turn)
             return
 
         if self._sc_nodes:
@@ -278,12 +280,15 @@ class Quadrupole(Command):
 
         def advance(length):
             mask[:] = tag > 0
-            if spin is not None and (self.k1 or self.k1s) and np.any(tag > 0):
-                # Sample the native matrix orbit half-way without mutating it.
+            track_spin = spin is not None and (self.k1 or self.k1s) and np.any(tag > 0)
+            if track_spin:
+                # Each half uses the integrated transverse field inferred from its momentum change.
                 xm, pxm, ym, pym = (value.astype(np.float64, copy=True) for value in (x, px, y, py))
                 self._matrix_cpu(xm, pxm, ym, pym, np.zeros_like(xm), dp, tag, mask, chi, beta0, length / 2.)
-                spin.multipole_body(xm, pxm, ym, pym, dp, [0., self.k1 * length], [0., self.k1s * length])
+                spin.matrix_segment(px, py, dp, pxm, pym)
             self._matrix_cpu(x, px, y, py, z, dp, tag, mask, chi, beta0, length)
+            if track_spin:
+                spin.matrix_segment(pxm, pym, dp, px, py)
 
         if self.field_errors.active:
             from PASS.commands.element.error import _transport_matrix_errors
@@ -647,8 +652,10 @@ def _quad_spin_source():
         s, "    if (!pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, kn, ks, inv_fact, order, fringe, frngmax, kill, f1, f2, true)) {",
         "    if(!(spin_kill&1)) sp.quad_edge(xi,pxi,yi,pyi,dpi,spin_k,spin_skew,1.);\n    if (!pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, kn, ks, inv_fact, order, fringe, frngmax, kill, f1, f2, true)) {"
     )
-    s = sub(s, "        pass_real_t absK = fabs(K);",
-            "        sp.quad_body(u,pu,v,pv,dpi,cos_theta,sin_theta,K,ds,spin_k,spin_skew);\n        pass_real_t absK = fabs(K);")
+    s = sub(
+        s, "        xi = cos_theta * un - sin_theta * vn;",
+        "        sp.quad_body(u,pu,v,pv,dpi,cos_theta,sin_theta,K,ds,pxi,pyi,cos_theta*pun-sin_theta*pvn,sin_theta*pun+cos_theta*pvn);\n"
+        "        xi = cos_theta * un - sin_theta * vn;")
     s = sub(s, "    x[index] = xi;",
             "    if(tag[index]>0 && !(spin_kill&2)) sp.quad_edge(xi,pxi,yi,pyi,dpi,spin_k,spin_skew,-1.);\n    x[index] = xi;")
     s = s.replace("PassSpin sp(spins,index,spin_bg,spin_G,spin_edges);", "PassSpin sp(spins,index,spin_bg,spin_G,spin_edges); bool spin_alive=true;")
