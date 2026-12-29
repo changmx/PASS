@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional particle-level Thomas–BMT spin tracking on CPU and supported GPU element maps, with SpinMonitor CSV output.
+- Fixed physical solenoid field and field-integral inputs (Bz and BL).
+
 ---
 
 ## [0.6.3] - 2026-11-13

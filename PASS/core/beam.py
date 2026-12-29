@@ -6,6 +6,7 @@ from PASS.core.config import Config
 from PASS.utils.reference_clock import build_reference_program
 from PASS.core.bunch import BunchInfo
 from PASS.core.particle import ParticlePool
+from PASS.para.schema.spin import spin_anomaly, spin_settings
 from PASS.utils.constants import const
 from PASS.utils.logger import set_simple_logging, set_normal_logging, center_string
 
@@ -27,6 +28,12 @@ class Beam:
         self._create_bunch_info()
         initialize_reference_clock(self, self._data)
         self._create_particles()
+        self.spin_config = spin_settings(self._data.get("spin tracking"))
+        if self.spin_config is not None:
+            bunch = self.bunches[0]
+            self.spin_anomaly = spin_anomaly(bunch.num_proton, bunch.num_neutron, bunch.num_charge, self.spin_config.anomaly_g)
+            xp = self.particles.xp
+            self.particles.spin = xp.zeros((self.Np_total, 3), dtype=xp.float64)
 
     def _load_input(self) -> None:
         data = self.cfg.input_data[self.beam_id]

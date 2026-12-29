@@ -22,6 +22,9 @@ Select a monitor by the data needed for analysis. Monitor positions use the same
    * - :doc:`phaseadvancemonitor`
      - Single-particle fractional tunes
      - Completed analysis windows
+   * - :doc:`spinmonitor`
+     - Bunch polarization and selected particle spin vectors
+     - Configured turn interval
    * - :doc:`slow_extraction_monitor`
      - Spill from named extraction events
      - Turn and/or physical-time bins
@@ -34,6 +37,7 @@ Select a monitor by the data needed for analysis. Monitor positions use the same
    statmonitor
    distmonitor
    particlemonitor
+   spinmonitor
    phaseadvancemonitor
    slow_extraction_monitor
 
@@ -46,7 +50,7 @@ This decision uses the allocated particle range, not the number of live particle
 Reserved records for later injection remain active; a bunch whose particles
 have all been lost also keeps its loss diagnostics and zero-survival statistics.
 If regrouping later fills an empty slot, monitors include it at their next
-scheduled sample. ParticleMonitor and SlowExtractionMonitor keep their
+scheduled sample. SpinMonitor combines the sampled harmonic slots into one CSV file per monitor, with zero live count and NaN spin statistics when no particles survive. ParticleMonitor and SlowExtractionMonitor keep their
 beam-wide trajectory and extraction summaries; empty slots do not add files.
 
 Once injected, a particle retains its identity ``abs(tag)`` through loss and

@@ -35,6 +35,7 @@ def _permute_particle_arrays(beam, perm):
         "tag",
         "lost_turn",
         "lost_position",
+        "spin",
     ]
 
     p = beam.particles

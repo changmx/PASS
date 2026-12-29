@@ -50,6 +50,18 @@ Interface Parameters
      - :math:`\text{m}^{-1}`
      - ``0.0``
      - Solenoid normalized strength :math:`k_s = q_0 B_z / P_0`, default 0
+   * - ``bz``
+     - ``Bz (T)``
+     - ``float | None``
+     - T
+     - ``None``
+     - Signed fixed laboratory axial field. Requires positive length and zero or omitted KS.
+   * - ``bl``
+     - ``BL (T*m)``
+     - ``float | None``
+     - T m
+     - ``None``
+     - Signed fixed axial field integral, equivalent to Bz = BL / L for a uniform body. Mutually exclusive with Bz and nonzero KS.
    * - ``knl``
      - ``KiL``
      - ``list[float]``
@@ -92,8 +104,41 @@ Interface Parameters
 
   - ``knl`` / ``ksl`` are optional parameters. When their sums with enabled field errors are all zero, each solenoid slice uses the exact body map; ``num_slices`` applies and ``integrator`` is unused
   - When nominal multipoles plus enabled field errors are nonzero, the SKS integrator is enabled, and ``num_slices`` and ``integrator`` take effect
-  - When ``ks = 0`` and the element has length, it uses multipole DKD; it is a pure drift only if nominal plus error multipoles are zero
+  - When the effective normalized axial field is zero and the element has length, it uses multipole DKD; it is a pure drift only if nominal plus error multipoles are zero
   - When ``length = 0``, only transverse multipoles and enabled field errors act; the axial field has no thin lens map
+
+Fixed physical field and spin tracking
+--------------------------------------
+
+The original ``KS`` input represents a normalized strength. To hold the
+laboratory field constant as the reference momentum changes, supply either
+``Bz (T)`` or ``BL (T*m)`` instead. The code recalculates the signed
+normalization :math:`k_s=q_0 B_z/P_0` for each bunch from its current
+reference rigidity. Fixed KS and fixed Bz/BL therefore give different behavior
+during acceleration. A physical-field input requires a positive finite
+length; no axial thin-lens model is implied by BL. Do not supply both Bz and
+BL, or combine either with a nonzero KS.
+
+.. code-block:: python
+
+   from PASS.para.schema.elements import SolenoidItem
+
+   sol = SolenoidItem(s=2.0, length=0.5, bz=0.2, num_slices=4)
+
+GPU tracking with a fixed physical field requires a pure aligned solenoid,
+without multipole overlays, field errors, misalignment or internal space
+charge. This also applies when spin tracking is disabled.
+
+When :doc:`../spin_tracking` is enabled, the uniform axial body has an
+analytic spin map; the hard-edge spin fringe term uses a first-order
+radial-field integral. For an ideal on-axis reference particle the
+longitudinal spin rotation is :math:`-(1+G)k_s L`.
+For an off-axis particle the momentum and spin evolve along the native
+finite solenoid map. The field model is not a substitute for a measured
+fringe field, nor does it guarantee acceptable optics for a physical spin
+rotator. On GPU, spin tracking is restricted to the pure aligned solenoid
+model described above.
+
 
 Usage Examples
 --------------

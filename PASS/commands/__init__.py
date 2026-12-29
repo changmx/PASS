@@ -35,6 +35,7 @@ from .monitor.statistic import StatMonitor
 from .monitor.distribution import DistMonitor
 from .monitor.phase_advance import PhaseAdvanceMonitor
 from .monitor.particle_monitor import ParticleMonitor
+from .monitor.spin_monitor import SpinMonitor
 from .monitor.slow_extraction_monitor import SlowExtractionMonitor
 
 __all__ = [
@@ -78,5 +79,6 @@ __all__ = [
     "DistMonitor",
     "PhaseAdvanceMonitor",
     "ParticleMonitor",
+    "SpinMonitor",
     "SlowExtractionMonitor",
 ]

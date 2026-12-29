@@ -44,6 +44,8 @@ import json
 from pathlib import Path
 
 from PASS.para.schema.main import MainConfig
+from PASS.para.schema.monitors import SpinMonitorItem
+from PASS.para.schema.spin import SpinTrackingConfig
 from PASS.para.schema.bunch import BunchConfig, InjectionItem
 from PASS.para.schema.sequence import Sequence
 from PASS.para.schema.slicer import SlicerItem
@@ -109,6 +111,8 @@ def generate_input(
         The output file path.
     """
     result = main.model_dump(by_alias=True)
+    if result["Spin tracking"] is None:
+        result.pop("Spin tracking")
     if result.pop("Is beam-beam", False):
         raise ValueError("Is beam-beam is obsolete; use beam_beam=BeamBeamConfig(...)")
 
@@ -448,6 +452,8 @@ def _build_monitors(monitors: list[dict]) -> list:
         "phaseadvance": PhaseAdvanceMonitorItem,
         "particlemonitor": ParticleMonitorItem,
         "particle": ParticleMonitorItem,
+        "spinmonitor": SpinMonitorItem,
+        "spin": SpinMonitorItem,
         "slowextractionmonitor": SlowExtractionMonitorItem,
     }
 
@@ -465,10 +471,10 @@ def _build_monitors(monitors: list[dict]) -> list:
 __all__ = [
     'ElectronCloudBeamDriver', 'ElectronCloudResponseItem', 'SurfaceEmissionConfiguration', 'PrimarySourceConfiguration',
     'PopulationControlConfiguration', 'generate_input', 'load_input', 'generate_from_tfs', 'build_sequence', 'MainConfig', 'Sequence',
-    'SpaceChargeConfig', 'SpaceChargeResourceConfig', 'SpaceChargeItem', 'WakeFieldItem', 'WakeFieldConfig', 'WakeResourceConfig',
-    'WakeComponentConfig', 'ConstantWake', 'ResonatorWake', 'ResistiveWallWake', 'TabulatedWake', 'UltrarelativisticWallWake', 'ImpedanceWake',
-    'FittedImpedanceWake', 'ModalWake', 'WakeVelocity', 'WakeSolverGroup', 'WakeSpatialTerm', 'WakeConvolutionGrid', 'WakeTimeGrid', 'FileWake',
-    'WakeFileConvention', 'SlicerItem', 'ElectronCloudConfig', 'ElectronCloudConfiguration', 'ElectronCloudItem', 'ElectronCloudBuildUpConfiguration',
-    'IBSConfig', 'IBSConfiguration', 'IBSItem', 'IBSOpticsConfig', 'ElectronBeamConfig', 'ElectronCoolerItem', 'SlowExtractionItem',
-    'SlowExtractionMonitorItem', 'TransversePickupItem', 'TransverseFeedbackItem', 'design_feedback_fir'
+    'SpinTrackingConfig', 'SpinMonitorItem', 'SpaceChargeConfig', 'SpaceChargeResourceConfig', 'SpaceChargeItem', 'WakeFieldItem', 'WakeFieldConfig',
+    'WakeResourceConfig', 'WakeComponentConfig', 'ConstantWake', 'ResonatorWake', 'ResistiveWallWake', 'TabulatedWake', 'UltrarelativisticWallWake',
+    'ImpedanceWake', 'FittedImpedanceWake', 'ModalWake', 'WakeVelocity', 'WakeSolverGroup', 'WakeSpatialTerm', 'WakeConvolutionGrid', 'WakeTimeGrid',
+    'FileWake', 'WakeFileConvention', 'SlicerItem', 'ElectronCloudConfig', 'ElectronCloudConfiguration', 'ElectronCloudItem',
+    'ElectronCloudBuildUpConfiguration', 'IBSConfig', 'IBSConfiguration', 'IBSItem', 'IBSOpticsConfig', 'ElectronBeamConfig', 'ElectronCoolerItem',
+    'SlowExtractionItem', 'SlowExtractionMonitorItem', 'TransversePickupItem', 'TransverseFeedbackItem', 'design_feedback_fir'
 ]
