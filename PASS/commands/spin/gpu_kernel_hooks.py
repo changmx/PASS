@@ -170,7 +170,9 @@ struct PassSpin {
         int order,
         double scale,
         bool primitive,
-        bool thin = false
+        bool thin = false,
+        double main_by = 0.,
+        double frame_y = 0.
     ) {
         double re = 0., im = 0.;
         bool pure_dipole = thin;
@@ -186,8 +188,12 @@ struct PassSpin {
             magnetic(px, py, dp, 0., 0., re * y + im * x, false);
         else if (pure_dipole)
             thin_dipole(px, py, dp, -re, im);
-        else
-            magnetic(px, py, dp, im, re, 0., true);
+        else {
+            // For DKD bends, the frame and main field contribute to the same kick.
+            const double by = main_by + re;
+            const double px_mid = px + .5 * (frame_y * (1. + dp) - by);
+            magnetic(px_mid, py + .5 * im, dp, im, by, 0., false, frame_y);
+        }
     }
     __device__ void quad_edge(
         double x,

@@ -6,7 +6,7 @@ import numpy as np
 from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
 from PASS.commands.element.magnet_maps import FORWARD_MOMENTUM_CUDA, _GpuBody, _compile_stage_kernel, _launch_multipole_bunch, _prepare_multipole_coefficients, _invalid_thin_entry_cpu, _record_thin_losses_cpu
-from PASS.commands.spin.transport import spin_stepper
+from PASS.commands.spin.transport import multipole_polynomial, spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd
 from PASS.core.simulation import Simulation
@@ -156,13 +156,12 @@ class SBend(Command):
         coeff = (params, *_prepare_multipole_coefficients(self, [0.], [0.])) if has_spin else (params, np.zeros(1), np.zeros(1), np.ones(1))
         shadow = _bend_spin_stage_kernel(*body.key) if has_spin else None
         launch_stage = body.stage(_bend_stage_kernel(*body.key), coeff, use_double=True, spin_kernel=shadow)
-        # RKR samples the error field inside its first stage, at half the weak-focusing kick.
-        error_spin_beam = beam if has_spin and self.model != "rot-kick-rot" else None
 
         def launch(length, action):
             if self.field_errors.active and action in (0, 1):
+                # Both models include the spin effect of the field errors in stage 1.
                 launch_stage(length, 1)
-                self.field_errors.kick_gpu(beam.particles, bunch.start_idx, bunch.end_idx, length / self.length, beam=error_spin_beam, bunch=bunch)
+                self.field_errors.kick_gpu(beam.particles, bunch.start_idx, bunch.end_idx, length / self.length)
                 if action == 0:
                     launch_stage(length, 2)
             else:
@@ -521,11 +520,15 @@ class SBend(Command):
         """Apply one drift-kick-drift step; Yoshida composition may use negative ds."""
         self._drift_exact_cpu(ds * 0.5, x, px, y, py, z, dp, tag, mask, beta0)
         if spin is not None:
-            field = chi * k0 * ds * (1. + h * x)
-            px_mid = px + .5 * (h * ds * (1. + dp) - field)
-            spin.magnetic_kick(px_mid, py, dp, 0., field, transverse_kick=False, frame_y=h * ds)
+            # The coincident fields share a single BMT rotation at the total kick midpoint.
+            bx, by = 0., chi * k0 * ds * (1. + h * x)
+            if self.field_errors.active:
+                error = multipole_polynomial(x, y, self.field_errors.knl, self.field_errors.ksl) * (ds / self.length)
+                bx, by = error.imag, by + error.real
+            px_mid = px + .5 * (h * ds * (1. + dp) - by)
+            spin.magnetic_kick(px_mid, py + .5 * bx, dp, bx, by, transverse_kick=False, frame_y=h * ds)
         self._dipole_kick_cpu(ds, x, px, y, py, z, dp, tag, mask, h, k0, chi, beta0)
-        self.field_errors.kick_cpu(x, px, y, py, tag, ds / self.length, spin=spin, dp=dp)
+        self.field_errors.kick_cpu(x, px, y, py, tag, ds / self.length)
         if on_center is not None:
             on_center()
         self._drift_exact_cpu(ds * 0.5, x, px, y, py, z, dp, tag, mask, beta0)
@@ -1452,8 +1455,12 @@ if (action == 3 || action == 4) {
 } else if (params[7] == 0) {
     if (action != 2) {
         alive = d_drift(xi, pxi, yi, pyi, zi, dpi, ti, lp, lt, i, L / 2, beta0_over_beta, reference_beta_gamma, s0, turn);
-        if (alive)
+        if (alive) {
+#ifdef PASS_BEND_SPIN
+            sp.poly(xi, pxi, yi, pyi, dpi, kn, ks, inv, order, L, false, false, k0 * L * (1. + h * xi), h * L);
+#endif
             d_kick(pxi, zi, xi, dpi, L, h, k0, beta0, beta0_over_beta);
+        }
     }
     if (action != 1 && alive)
         d_drift(xi, pxi, yi, pyi, zi, dpi, ti, lp, lt, i, L / 2, beta0_over_beta, reference_beta_gamma, s0, turn);
@@ -1498,13 +1505,11 @@ def _bend_stage_kernel(dtype, device):
 def _bend_spin_stage_kernel(dtype, device):
     import cupy as cp
     from PASS.commands.element.magnet_maps import _GPU_STAGE_HEADER, _GPU_STAGE_FOOTER
-    from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, extend_main, append_call_argument, readonly_shadow, replace_once
+    from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, extend_main, append_call_argument, readonly_shadow
     element = extend_main(_spin_dipole_source(DIPOLE_BODY), "track_sbend", "i")
     action = _GPU_STAGE_BEND
     for name in ("d_yrot", "d_fringe", "d_wedge"):
         action = append_call_argument(action, name, "sp")
-    action = replace_once(action, "        if (alive)\n            d_kick(pxi, zi, xi, dpi, L, h, k0, beta0, beta0_over_beta);",
-                          "        if(alive) {sp.bend_dkd(L,h,k0,xi,pxi,pyi,dpi);d_kick(pxi,zi,xi,dpi,L,h,k0,beta0,beta0_over_beta);}")
     stage = extend_main(_GPU_STAGE_HEADER + action + _GPU_STAGE_FOOTER, "internal_stage", "i")
     particle = "float" if np.dtype(dtype).itemsize == 4 else "double"
     source = f"typedef {particle} pass_particle_t;\n" + CUDA_REAL_PREAMBLE + SPIN_CUDA + readonly_shadow(element + stage)

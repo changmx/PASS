@@ -163,6 +163,12 @@ fourth-order spin convergence with Yoshida integration for smooth fields.
 Error coefficients specify the momentum kick per unit design length,
 without an additional :math:`1+h x` factor.
 
+For DKD, each signed kick combines the main field and the multipole errors
+at the same position. The spin update uses one BMT rotation evaluated at the
+midpoint of the total momentum change, including the curvature term in
+the horizontal momentum. This keeps the spin step symmetric even for a
+skew error field. The orbital kicks retain their original order.
+
 The phase still depends on the accuracy of the orbit. Check convergence
 of both by increasing ``Num slices`` over the intended number of turns.
 The DKD model uses a separate kick approximation that can retain a phase
