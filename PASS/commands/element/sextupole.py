@@ -7,6 +7,7 @@ from PASS.commands.element.error import AlignmentErrors, FieldErrors
 from PASS.commands.element.fringe import _MagnetFringe
 from PASS.commands.element.magnet_maps import _GpuBody, _launch_multipole_bunch, _prepare_multipole_coefficients
 from PASS.commands.element.ramping import configure_magnet_ramping, refresh_magnet_strengths, update_magnet_strengths
+from PASS.commands.spin.transport import multipole_end, spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd
 from PASS.core.simulation import Simulation
@@ -97,9 +98,14 @@ class Sextupole(Command):
                     continue
                 if self.ramp is not None:
                     self.update_strengths(bunch.t0)
+                if getattr(beam.particles, "spin", None) is not None:
+                    knl, ksl = self.field_errors.combine([0., 0., self.k2l], [0., 0., self.k2sl])
+                    multipole_end(self, beam, bunch, True, knl, ksl)
                 self.fringe_maps.apply_cpu(self, beam, bunch, turn, True)
                 self._track_sextupole_cpu(beam, bunch, turn)
                 self.fringe_maps.apply_cpu(self, beam, bunch, turn, False)
+                if getattr(beam.particles, "spin", None) is not None:
+                    multipole_end(self, beam, bunch, False, knl, ksl)
         finally:
             self.alignment_errors.exit_frame(self, beam, turn, masks)
         for bunch in beam.bunches:
@@ -171,6 +177,7 @@ class Sextupole(Command):
         if end <= start:
             return
 
+        spin = spin_stepper(beam, bunch, self)
         alive_before = tag > 0
 
         # chi = q/q0 * m0/m  (for same-species beam, chi = 1)
@@ -179,6 +186,9 @@ class Sextupole(Command):
         mask = (tag > 0).astype(np.float64)
 
         if not self.is_thick:
+            if spin is not None:
+                knl, ksl = self.field_errors.combine([0., 0., self.k2l], [0., 0., self.k2sl])
+                spin.multipole_kick(x, px, y, py, dp, knl, ksl)
             self._sextupole_kick_cpu(self.k2l, self.k2sl, x, px, y, py, tag, mask, chi)
             self.field_errors.kick_cpu(x, px, y, py, tag)
             return
@@ -198,9 +208,9 @@ class Sextupole(Command):
             ds = self.length / self.num_slice
             for _ in range(self.num_slice):
                 if self.integrator == "uniform":
-                    self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k2, self.k2s, chi, beta0)
+                    self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k2, self.k2s, chi, beta0, spin=spin)
                 elif self.integrator == "yoshida4":
-                    self._dkd_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k2, self.k2s, chi, beta0)
+                    self._dkd_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k2, self.k2s, chi, beta0, spin=spin)
 
         newly_lost = alive_before & (tag < 0)
         if np.any(newly_lost):
@@ -209,15 +219,21 @@ class Sextupole(Command):
             lost_position[newly_lost] = self.s
             lost_turn[newly_lost] = turn
 
-    def _dkd_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k2, k2s, chi, beta0, on_center=None):
+    def _dkd_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k2, k2s, chi, beta0, on_center=None, spin=None):
         """Compose three drift-kick-drift steps with Yoshida coefficients."""
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k2, k2s, chi, beta0)
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, k2, k2s, chi, beta0, on_center=on_center)
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k2, k2s, chi, beta0)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k2, k2s, chi, beta0, spin=spin)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, k2, k2s, chi, beta0, on_center=on_center, spin=spin)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k2, k2s, chi, beta0, spin=spin)
 
-    def _dkd_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k2, k2s, chi, beta0, on_center=None):
+    def _dkd_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k2, k2s, chi, beta0, on_center=None, spin=None):
         """Apply one drift-kick-drift step; Yoshida composition may use negative ds."""
         self._drift_exact_cpu(ds * 0.5, x, px, y, py, z, dp, tag, mask, beta0)
+        if spin is not None:
+            normal, skew = np.array([0., 0., k2]), np.array([0., 0., k2s])
+            if self.field_errors.active:
+                normal, skew = self.field_errors.combine(normal * self.length, skew * self.length)
+                normal, skew = normal / self.length, skew / self.length
+            spin.multipole_kick(x, px, y, py, dp, normal * ds, skew * ds)
         self._sextupole_kick_cpu(k2 * ds, k2s * ds, x, px, y, py, tag, mask, chi)
         self.field_errors.kick_cpu(x, px, y, py, tag, ds / self.length)
         if on_center is not None:

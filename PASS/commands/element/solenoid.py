@@ -6,6 +6,8 @@ import numpy as np
 from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
 from PASS.commands.element.magnet_maps import _GpuBody, _compile_stage_kernel, _launch_multipole_bunch
+from PASS.para.schema.spin import physical_solenoid_field
+from PASS.commands.spin.transport import spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd, transport_with_center
 from PASS.core.simulation import Simulation
@@ -47,6 +49,7 @@ class Solenoid(Command):
             self.is_thick = False
 
         self.ks = kwargs.get("ks", 0.0)
+        self.bz = physical_solenoid_field(self.ks, kwargs.get("bz (t)"), kwargs.get("bl (t*m)"), self.length)
 
         # Multipole components (optional, for solenoid + multipole overlay)
         knl_list = kwargs.get("kil", [])
@@ -77,7 +80,7 @@ class Solenoid(Command):
                 self.knl = np.pad(self.knl, (0, len_s - len_n), mode='constant')
             self.has_multipoles = not (np.all(self.knl == 0) and np.all(self.ksl == 0))
 
-        if not self.has_multipoles and abs(self.ks) < const.eps:
+        if not self.has_multipoles and abs(self.ks) < const.eps and not self.bz:
             logger.warning("Solenoid %s has zero axial and transverse fields; it acts as a drift or marker.", self.cmd_name)
 
         # Thick lens: compute per-unit-length multipole strength
@@ -124,6 +127,8 @@ class Solenoid(Command):
                     f"KsL={np.array2string(self.ksl, precision=6)}, "
                     f"NumSlice={self.num_slice:d}, Integrator={self.integrator:s}, "
                     f"ApertureType={self.aperture_type:s}, ApertureValue={self.aperture_value}")
+        if self.bz is not None:
+            logger.info("  Fixed laboratory solenoid Bz=%.12g T, recalculated against bunch rigidity", self.bz)
         print_element_slicing(self)
         set_normal_logging()
 
@@ -144,6 +149,11 @@ class Solenoid(Command):
 
     def execute_gpu(self, sim):
         beam = sim.beams[self.beam_id]
+        active_spin = getattr(beam.particles, "spin", None) is not None
+        if active_spin and (self.has_multipoles or self._sc_nodes or self.alignment_errors.active):
+            raise ValueError("Experimental GPU spin solenoid requires a pure aligned uniform field")
+        if self.bz is not None and (self.has_multipoles or self._sc_nodes or self.alignment_errors.active):
+            raise ValueError("GPU physical-field solenoid requires a pure aligned uniform field")
         turn = sim.state.turn
         masks = self.alignment_errors.enter_frame(self, beam, turn, gpu=True)
         try:
@@ -197,6 +207,8 @@ class Solenoid(Command):
         dp = p.dp[start:end]
         tag = p.tag[start:end]
 
+        spin = spin_stepper(beam, bunch, self)
+        ks = self.ks if self.bz is None else np.sign(bunch.num_charge) * self.bz / bunch.brho
         alive_before = tag > 0
 
         chi = 1.0
@@ -205,41 +217,52 @@ class Solenoid(Command):
         if not self.is_thick:
             # The axial field has no thin kick; integrated transverse components do.
             if self.has_multipoles:
+                if spin is not None:
+                    spin.multipole_kick(x, px, y, py, dp, self.knl, self.ksl)
                 self._multipole_kick_cpu(self.knl, self.ksl, x, px, y, py, tag, mask, chi)
             return
 
+        # One physical fringe at each end, not one at each numerical slice.
+        edge_ks = float(ks) if abs(ks) >= const.eps else 0.
+        if spin is not None:
+            kn, ksp = (self.kn, self.ksp) if self.has_multipoles else ((), ())
+            spin.axial_edge(edge_ks, x, px, y, py, dp, 1., kn, ksp)
         if self._sc_nodes or (not self.has_multipoles and self.num_slice > 1):
 
             def transport(ds, on_center):
                 if not self.has_multipoles:
 
                     def advance(length):
-                        self._solenoid_exact_cpu(length, self.ks, x, px, y, py, z, dp, tag, mask, beta0)
+                        self._solenoid_exact_cpu(length, ks, x, px, y, py, z, dp, tag, mask, beta0, spin=spin)
 
                     transport_with_center(advance, ds, on_center)
                 else:
                     step = self._sks_step_cpu if self.integrator == "uniform" else self._sks_yoshida4_cpu
-                    step(x, px, y, py, z, dp, tag, mask, ds, self.ks, self.kn, self.ksp, chi, beta0, on_center=on_center)
+                    step(x, px, y, py, z, dp, tag, mask, ds, ks, self.kn, self.ksp, chi, beta0, on_center=on_center, spin=spin)
 
             run_body_slices(self, beam, bunch, turn, transport)
+            if spin is not None:
+                spin.axial_edge(edge_ks, x, px, y, py, dp, -1., kn, ksp)
             return
 
         if not self.has_multipoles:
             # Pure solenoid: one uniform-field map.
-            if abs(self.ks) < const.eps:
+            if abs(ks) < const.eps:
                 # ks=0: pure drift
                 self._drift_exact_cpu(self.length, x, px, y, py, z, dp, tag, mask, beta0)
             else:
-                self._solenoid_exact_cpu(self.length, self.ks, x, px, y, py, z, dp, tag, mask, beta0)
+                self._solenoid_exact_cpu(self.length, ks, x, px, y, py, z, dp, tag, mask, beta0, spin=spin)
         else:
             # Solenoid + multipoles: Sol-Kick-Sol integrator
             ds = self.length / self.num_slice
             for _ in range(self.num_slice):
                 if self.integrator == "uniform":
-                    self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds, self.ks, self.kn, self.ksp, chi, beta0)
+                    self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds, ks, self.kn, self.ksp, chi, beta0, spin=spin)
                 elif self.integrator == "yoshida4":
-                    self._sks_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.ks, self.kn, self.ksp, chi, beta0)
+                    self._sks_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, ks, self.kn, self.ksp, chi, beta0, spin=spin)
 
+        if spin is not None:
+            spin.axial_edge(edge_ks, x, px, y, py, dp, -1., kn, ksp)
         newly_lost = alive_before & (tag < 0)
         if np.any(newly_lost):
             lost_position = p.lost_position[start:end]
@@ -247,23 +270,25 @@ class Solenoid(Command):
             lost_position[newly_lost] = self.s
             lost_turn[newly_lost] = turn
 
-    def _sks_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, ks, kn, ksp, chi, beta0, on_center=None):
+    def _sks_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, ks, kn, ksp, chi, beta0, on_center=None, spin=None):
         """Compose three solenoid-kick-solenoid steps with Yoshida coefficients."""
-        self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, ks, kn, ksp, chi, beta0)
-        self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, ks, kn, ksp, chi, beta0, on_center=on_center)
-        self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, ks, kn, ksp, chi, beta0)
+        self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, ks, kn, ksp, chi, beta0, spin=spin)
+        self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, ks, kn, ksp, chi, beta0, on_center=on_center, spin=spin)
+        self._sks_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, ks, kn, ksp, chi, beta0, spin=spin)
 
-    def _sks_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, ks, kn, ksp, chi, beta0, on_center=None):
+    def _sks_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, ks, kn, ksp, chi, beta0, on_center=None, spin=None):
         """Apply one solenoid-kick-solenoid step; ds may be negative."""
-        self._solenoid_exact_cpu(ds * 0.5, ks, x, px, y, py, z, dp, tag, mask, beta0)
+        self._solenoid_exact_cpu(ds * 0.5, ks, x, px, y, py, z, dp, tag, mask, beta0, spin=spin)
+        if spin is not None:
+            spin.multipole_kick(x, px, y, py, dp, kn * ds, ksp * ds, solenoid_ks=ks if abs(ks) >= const.eps else 0.)
         self._multipole_kick_cpu(kn * ds, ksp * ds, x, px, y, py, tag, mask, chi)
         if on_center is not None:
             on_center()
-        self._solenoid_exact_cpu(ds * 0.5, ks, x, px, y, py, z, dp, tag, mask, beta0)
+        self._solenoid_exact_cpu(ds * 0.5, ks, x, px, y, py, z, dp, tag, mask, beta0, spin=spin)
 
     # Exact uniform-field solenoid map
 
-    def _solenoid_exact_cpu(self, L, ks, x, px, y, py, z, dp, tag, mask, beta0):
+    def _solenoid_exact_cpu(self, L, ks, x, px, y, py, z, dp, tag, mask, beta0, spin=None):
         """Apply Larmor rotation and focusing in a uniform solenoid.
 
         The longitudinal momentum uses px + ks*y/2 and py - ks*x/2.
@@ -291,6 +316,8 @@ class Solenoid(Command):
         # Preserve every positive longitudinal momentum; only invalid rows need a safe divisor.
         pz_sq_safe = np.where(valid, pz_sq, 1.0)
         pz = np.sqrt(pz_sq_safe)
+        if spin is not None:
+            spin.axial_body(L, ks, x, px, y, py, dp)
 
         theta = half_strength * L / pz
         cos_theta = np.cos(theta)
@@ -631,15 +658,24 @@ def launch_solenoid(element, sim, mode):
     real = p.real
     threads = 256
     turn = sim.state.turn
+    active_spin = getattr(p, "spin", None) is not None
+    if active_spin:
+        from PASS.commands.spin.gpu_solenoid_pilot import solenoid_spin
     for bunch in beam.bunches:
         n = bunch.end_idx - bunch.start_idx
         if n > 0:
             blocks = (n + threads - 1) // threads
-            kernel((blocks, ), (threads, ),
-                   (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(bunch.start_idx), np.int32(
-                       bunch.end_idx), real(bunch.beta), real(bunch.beta * bunch.gamma), np.float64(element.length), real(element.ks), real(
-                           element.s), np.int32(turn), knl, ksl, inv, np.int32(len(knl) - 1), np.int32(
-                               element.num_slice), np.int32(0 if element.integrator == "uniform" else 1), np.int32(mode)))
+            ks = element.ks if element.bz is None else np.sign(bunch.num_charge) * element.bz / bunch.brho
+            local_mode = mode if (not active_spin and element.bz is None) or not element.is_thick else (1 if abs(ks) >= const.eps else 2)
+            spin_this = active_spin and local_mode == 1
+            if spin_this:
+                solenoid_spin(beam, bunch, real(ks), element.length, 0)
+            kernel((blocks, ), (threads, ), (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(
+                bunch.start_idx), np.int32(bunch.end_idx), real(bunch.beta), real(bunch.beta * bunch.gamma), np.float64(
+                    element.length), real(ks), real(element.s), np.int32(turn), knl, ksl, inv, np.int32(len(knl) - 1), np.int32(
+                        element.num_slice), np.int32(0 if element.integrator == "uniform" else 1), np.int32(local_mode)))
+            if spin_this:
+                solenoid_spin(beam, bunch, real(ks), element.length, 1)
 
 
 _GPU_STAGE_SOLENOID = r"""

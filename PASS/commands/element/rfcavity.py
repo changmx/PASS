@@ -197,6 +197,12 @@ class RFCavity(Command):
         applied = xp.where(active, gain, 0.)
         # Stable weak-kick conversion. Do not subtract nearly equal momenta.
         kick_delta = applied * (2 * old_e + applied) / (ref.momentum * xp.where(new_p + old_p > 0, new_p + old_p, 1.))
+        spin = getattr(p, "spin", None)
+        if spin is not None:
+            from PASS.commands.spin.bmt import longitudinal_electric_kick
+            region = spin[bunch_slice]
+            region[active] = longitudinal_electric_kick(region[active], beam.spin_anomaly, bunch.m0, p0_old * px[active].astype(np.float64),
+                                                        p0_old * py[active].astype(np.float64), old_p[active], new_p[active])
         dp[:] = xp.where(active, delta * ref.scale + ref.delta + kick_delta, dp)
         px[:] = xp.where(active, px.astype(xp.float64) * ref.scale, px)
         py[:] = xp.where(active, py.astype(xp.float64) * ref.scale, py)
@@ -233,7 +239,8 @@ class RFCavity(Command):
         ref = self._reference_kick(bunch)
         start, end = bunch.start_idx, bunch.end_idx
         if end > start:
-            key = (cp.cuda.runtime.getDevice(), np.dtype(p.dtype))
+            has_spin = getattr(p, 'spin', None) is not None
+            key = (cp.cuda.runtime.getDevice(), np.dtype(p.dtype), False)
             if key not in self._cuda:
                 self._cuda[key] = _prepare_rf_kernel(self.components, p.dtype, cp)
             kernel, template, tables = self._cuda[key]
@@ -250,15 +257,32 @@ class RFCavity(Command):
                 # bank. The same kernel reads one packed descriptor buffer.
                 parameters = cp.asarray(parameters.view(np.float64))
             threads = 256
-            kernel(((end - start + threads - 1) // threads, ), (threads, ),
-                   (p.px, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end), np.int32(turn), parameters,
-                    np.float64(bunch.t0), np.float64(1 / (bunch.beta * const.c)), np.float64(ref.charge), np.float64(bunch.m0), np.float64(
-                        bunch.p0), np.float64(ref.momentum), np.float64(ref.scale), np.float64(ref.delta), np.float64(
-                            ref.z_scale), np.float64(self.dp_aperture_lower), np.float64(self.dp_aperture_upper), np.float64(self.s)))
+            args = (p.px, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end), np.int32(turn), parameters,
+                    np.float64(bunch.t0), np.float64(1 / (bunch.beta * const.c)), np.float64(ref.charge), np.float64(bunch.m0), np.float64(bunch.p0),
+                    np.float64(ref.momentum), np.float64(ref.scale), np.float64(ref.delta), np.float64(ref.z_scale),
+                    np.float64(self.dp_aperture_lower), np.float64(self.dp_aperture_upper), np.float64(self.s))
+            if has_spin:
+                from PASS.commands.spin.gpu_kernel_hooks import spin_launch_args
+                skey = (cp.cuda.runtime.getDevice(), np.dtype(p.dtype), True)
+                if skey not in self._cuda:
+                    self._cuda[skey] = _prepare_rf_kernel(self.components, p.dtype, cp, True)
+                shadow, stemplate, stables = self._cuda[skey]
+                # Rebuild shadow descriptors with their own retained waveform pointers.
+                sd = stemplate.copy()
+                for j, component in enumerate(self.components):
+                    base, value, index = component.frequency.phase_anchor(bunch.t0)
+                    sd['components']['frequency']['base'][0, j] = base
+                    sd['components']['frequency']['value'][0, j] = value
+                    sd['components']['frequency']['padding'][0, j] = index
+                if len(self.components) > 32:
+                    sd = cp.asarray(sd.view(np.float64))
+                sargs = args[:10] + (sd, ) + args[11:] + spin_launch_args(beam, bunch)
+                shadow(((end - start + threads - 1) // threads, ), (threads, ), sargs)
+            kernel(((end - start + threads - 1) // threads, ), (threads, ), args)
         set_reference_energy(bunch, ref.energy)
 
 
-def _prepare_rf_kernel(components, dtype, cp):
+def _prepare_rf_kernel(components, dtype, cp, spin=False):
     """Cache waveform tables on this device and compile the component count.
 
     Explicit 8-byte alignment matches the CUDA structs below. Tables are
@@ -289,7 +313,18 @@ def _prepare_rf_kernel(components, dtype, cp):
                     stored[id(program)] = table
                     tables.append(table)
                 record['data'] = stored[id(program)].data.ptr
-    kernel = cp.RawKernel(_RF_CUDA,
+    source = _RF_CUDA
+    if spin:
+        from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, extend_main, replace_once, readonly_shadow
+        source = extend_main(source, "track_rf", "i")
+        source = replace_once(source, "        double new_p = sqrt(momentum_sq);",
+                              "        double new_p = sqrt(momentum_sq);\n        sp.electric(p0_old*px0,p0_old*py0,mass,old_p,new_p);")
+        source = replace_once(source, "        dp[i] = (real_t)(delta * scale + reference_delta + kick_delta);",
+                              "        const real_t spin_dp_next=(real_t)(delta*scale+reference_delta+kick_delta);")
+        source = replace_once(source, "if (!((double)dp[i] < lower || (double)dp[i] > upper))",
+                              "if (!((double)spin_dp_next < lower || (double)spin_dp_next > upper))")
+        source = SPIN_CUDA + readonly_shadow(source)
+    kernel = cp.RawKernel(source,
                           'track_rf',
                           options=('--std=c++14', f'-DRF_FLOAT={int(np.dtype(dtype)==np.dtype(np.float32))}', f'-DRF_COMPONENTS={len(components)}',
                                    f'-DRF_SCALAR={int(scalar)}', f'-DRF_INDIRECT={int(len(components)>32)}'))

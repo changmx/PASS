@@ -95,6 +95,12 @@ class AlignmentErrors:
             self._transform_cpu(p, bunch, indices, self._fixed_frame(offset, inverse), offset, turn)
 
     def _transform_cpu(self, p, bunch, indices, frame, offset, turn):
+        spin = getattr(p, "spin", None)
+        if spin is not None:
+            sx, sy, ss = spin[indices].T
+            for i in range(3):
+                j = 3 * i
+                spin[indices, i] = frame[j] * sx + frame[j + 1] * sy + frame[j + 2] * ss
         x, y, px, py = (getattr(p, name)[indices].astype(np.float64) for name in ("x", "y", "px", "py"))
         rx = frame[0] * x + frame[1] * y + frame[9]
         ry = frame[3] * x + frame[4] * y + frame[10]
@@ -132,10 +138,13 @@ class AlignmentErrors:
         if key not in self._gpu_frames:
             values = np.concatenate((self._fixed_frame(offset, inverse), [self.dx, self.dy, self.cos_psi, self.sin_psi, *self._geometry]))
             self._gpu_frames[key] = cp.asarray(values, dtype=np.float64)
-        _alignment_kernel(*key[:2])(((end - start + 255) // 256, ), (256, ),
-                                    (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, mask, np.int32(start), np.int32(end),
-                                     self._gpu_frames[key], np.float64(offset), np.float64(bunch.beta), np.float64(
-                                         1 / (bunch.beta * bunch.gamma)**2), np.int32(inverse), np.int32(restore_losses), np.int32(turn)))
+        args = (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, mask, np.int32(start), np.int32(end), self._gpu_frames[key],
+                np.float64(offset), np.float64(bunch.beta), np.float64(1 / (bunch.beta * bunch.gamma)**2), np.int32(inverse),
+                np.int32(restore_losses), np.int32(turn))
+        blocks = ((end - start + 255) // 256, )
+        if getattr(p, "spin", None) is not None:
+            _alignment_kernel(*key[:2], True)(blocks, (256, ), args + (p.spin, ))
+        _alignment_kernel(*key[:2])(blocks, (256, ), args)
 
 
 def _apply_sc_in_design_frame(element, beam, bunch, node, command, turn, *, gpu=False):
@@ -155,7 +164,7 @@ def _apply_sc_in_design_frame(element, beam, bunch, node, command, turn, *, gpu=
 
 
 @lru_cache(maxsize=None)
-def _alignment_kernel(dtype, device):
+def _alignment_kernel(dtype, device, spin=False):
     import cupy as cp
 
     source = r'''
@@ -251,6 +260,16 @@ extern "C" __global__ void transform_alignment(
     }
 }
 '''
+    if spin:
+        from PASS.commands.spin.gpu_kernel_hooks import replace_once, readonly_shadow
+        source = replace_once(source, "    int turn\n) {", "    int turn, double* spin\n) {")
+        source = replace_once(
+            source, "    double xi = x[i], yi = y[i], pxi = px[i], pyi = py[i];", "    double sx=spin[3*i],sy=spin[3*i+1],ss=spin[3*i+2];\n"
+            "    spin[3*i]=frame[0]*sx+frame[1]*sy+frame[2]*ss;\n"
+            "    spin[3*i+1]=frame[3]*sx+frame[4]*sy+frame[5]*ss;\n"
+            "    spin[3*i+2]=frame[6]*sx+frame[7]*sy+frame[8]*ss;\n"
+            "    double xi = x[i], yi = y[i], pxi = px[i], pyi = py[i];")
+        source = readonly_shadow(source)
     with cp.cuda.Device(device):
         return cp.RawKernel(source, "transform_alignment", options=("--std=c++14", f"-DPASS_USE_FLOAT={int(np.dtype(dtype).itemsize == 4)}"))
 
@@ -289,14 +308,16 @@ class FieldErrors:
         skew = np.pad(ksl, (0, n - len(ksl))) + np.pad(self.ksl, (0, n - len(self.ksl)))
         return normal, skew
 
-    def kick_cpu(self, x, px, y, py, tag, scale=1.0):
+    def kick_cpu(self, x, px, y, py, tag, scale=1.0, *, spin=None, dp=None):
         if not self.active:
             return
         from PASS.commands.element.magnet_maps import _apply_multipole_kick_cpu
 
+        if spin is not None:
+            spin.multipole_kick(x, px, y, py, dp, self.knl * scale, self.ksl * scale)
         _apply_multipole_kick_cpu(self.knl, self.ksl, self.inv_fact, x, px, y, py, tag, scale)
 
-    def kick_gpu(self, p, start, end, scale=1.0):
+    def kick_gpu(self, p, start, end, scale=1.0, *, beam=None, bunch=None):
         if not self.active or end <= start:
             return
         import cupy as cp
@@ -304,6 +325,9 @@ class FieldErrors:
         key = (p.dtype.str, cp.cuda.runtime.getDevice())
         if key not in self._gpu_arrays:
             self._gpu_arrays[key] = tuple(cp.asarray(a, dtype=p.dtype) for a in (self.knl, self.ksl, self.inv_fact))
+        if beam is not None:
+            from PASS.commands.spin.gpu_kernel_hooks import poly_device
+            poly_device(beam, bunch, self._gpu_arrays[key], len(self.knl) - 1, scale)
         _field_error_kernel(*key)(
             ((end - start + 255) // 256, ), (256, ),
             (p.x, p.px, p.y, p.py, p.tag, np.int32(start), np.int32(end), *self._gpu_arrays[key], np.int32(len(self.knl) - 1), np.float64(scale)))

@@ -18,6 +18,7 @@ Models:
 """
 
 from PASS.para.schema.main import MainConfig, TimingConfig
+from PASS.para.schema.spin import SpinTrackingConfig
 from PASS.para.schema.rf import RFComponent
 from PASS.para.schema.bunch import BunchConfig, OffsetConfig, ScanGridConfig, InjectionItem
 from PASS.para.schema.twiss import TwissItem
@@ -67,7 +68,7 @@ from PASS.para.schema.elements import (
     CrabCavityItem,
     FloatWaisterItem,
 )
-from PASS.para.schema.monitors import StatMonitorItem, DistMonitorItem, PhaseAdvanceMonitorItem, ParticleMonitorItem
+from PASS.para.schema.monitors import StatMonitorItem, DistMonitorItem, PhaseAdvanceMonitorItem, ParticleMonitorItem, SpinMonitorItem
 from PASS.para.schema.slow_extraction import SlowExtractionItem, SlowExtractionMonitorItem
 from PASS.para.schema.sequence import Sequence
 from PASS.para.schema.space_charge import SpaceChargeConfig, SpaceChargeResourceConfig, SpaceChargeItem, ElementSpaceCharge
@@ -79,15 +80,16 @@ from PASS.para.schema.beam_beam import BeamBeamConfig, BeamBeamConfiguration, Be
 
 __all__ = [
     'ElectronCloudBeamDriver', 'ElectronCloudResponseItem', 'SurfaceEmissionConfiguration', 'PrimarySourceConfiguration',
-    'PopulationControlConfiguration', 'MainConfig', 'TimingConfig', 'BunchConfig', 'OffsetConfig', 'ScanGridConfig', 'InjectionItem', 'TwissItem',
-    'SlicerItem', 'TransversePickupItem', 'TransverseFeedbackItem', 'design_feedback_fir', 'WakeFieldItem', 'WakeFieldConfig', 'WakeResourceConfig',
-    'WakeComponentConfig', 'ConstantWake', 'ResonatorWake', 'ResistiveWallWake', 'TabulatedWake', 'UltrarelativisticWallWake', 'ImpedanceWake',
-    'FittedImpedanceWake', 'ModalWake', 'WakeVelocity', 'WakeSolverGroup', 'WakeSpatialTerm', 'WakeConvolutionGrid', 'WakeTimeGrid', 'FileWake',
-    'WakeFileConvention', 'ElementBase', 'DriftItem', 'MarkerItem', 'SBendItem', 'QuadrupoleItem', 'SextupoleItem', 'OctupoleItem', 'MultipoleItem',
-    'SolenoidItem', 'ElectronBeamConfig', 'ElectronCoolerItem', 'KickerItem', 'BumpItem', 'ElSeparatorItem', 'ExciterItem', 'ACDipoleItem',
-    'RFCavityItem', 'RFComponent', 'ReorganizeBunchItem', 'StatMonitorItem', 'DistMonitorItem', 'PhaseAdvanceMonitorItem', 'ParticleMonitorItem',
-    'Sequence', 'SpaceChargeConfig', 'SpaceChargeResourceConfig', 'SpaceChargeItem', 'ElementSpaceCharge', 'BeamBeamConfig', 'BeamBeamConfiguration',
-    'BeamBeamSourceConfig', 'FrozenParameters', 'BeamBeamItem', 'CrossingAngleItem', 'CrabCavityItem', 'FloatWaisterItem', 'ElectronCloudConfig',
-    'ElectronCloudConfiguration', 'ElectronCloudItem', 'ElectronCloudBuildUpConfiguration', 'IBSConfig', 'IBSConfiguration', 'IBSItem',
-    'IBSOpticsConfig', 'SlowExtractionItem', 'SlowExtractionMonitorItem'
+    'PopulationControlConfiguration', 'MainConfig', 'TimingConfig', 'SpinTrackingConfig', 'SpinMonitorItem', 'BunchConfig', 'OffsetConfig',
+    'ScanGridConfig', 'InjectionItem', 'TwissItem', 'SlicerItem', 'TransversePickupItem', 'TransverseFeedbackItem', 'design_feedback_fir',
+    'WakeFieldItem', 'WakeFieldConfig', 'WakeResourceConfig', 'WakeComponentConfig', 'ConstantWake', 'ResonatorWake', 'ResistiveWallWake',
+    'TabulatedWake', 'UltrarelativisticWallWake', 'ImpedanceWake', 'FittedImpedanceWake', 'ModalWake', 'WakeVelocity', 'WakeSolverGroup',
+    'WakeSpatialTerm', 'WakeConvolutionGrid', 'WakeTimeGrid', 'FileWake', 'WakeFileConvention', 'ElementBase', 'DriftItem', 'MarkerItem', 'SBendItem',
+    'QuadrupoleItem', 'SextupoleItem', 'OctupoleItem', 'MultipoleItem', 'SolenoidItem', 'ElectronBeamConfig', 'ElectronCoolerItem', 'KickerItem',
+    'BumpItem', 'ElSeparatorItem', 'ExciterItem', 'ACDipoleItem', 'RFCavityItem', 'RFComponent', 'ReorganizeBunchItem', 'StatMonitorItem',
+    'DistMonitorItem', 'PhaseAdvanceMonitorItem', 'ParticleMonitorItem', 'Sequence', 'SpaceChargeConfig', 'SpaceChargeResourceConfig',
+    'SpaceChargeItem', 'ElementSpaceCharge', 'BeamBeamConfig', 'BeamBeamConfiguration', 'BeamBeamSourceConfig', 'FrozenParameters', 'BeamBeamItem',
+    'CrossingAngleItem', 'CrabCavityItem', 'FloatWaisterItem', 'ElectronCloudConfig', 'ElectronCloudConfiguration', 'ElectronCloudItem',
+    'ElectronCloudBuildUpConfiguration', 'IBSConfig', 'IBSConfiguration', 'IBSItem', 'IBSOpticsConfig', 'SlowExtractionItem',
+    'SlowExtractionMonitorItem'
 ]

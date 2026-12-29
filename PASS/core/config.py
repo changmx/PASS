@@ -180,6 +180,15 @@ class Config:
         else:
             raise ValueError(f"The backend should be cpu or gpu, but now is {self.backend}")
 
+        from PASS.para.schema.spin import require_cpu_spin_command, spin_settings
+        for beam_id, data in enumerate(self.input_data):
+            spin = spin_settings(data.get("spin tracking"))
+            if spin is not None and (self.num_beam != 1 or self.space_charge[beam_id].enabled or self.beam_beam_enabled
+                                     or self.electron_cloud[beam_id].enabled or self.intrabeam_scattering[beam_id].enabled):
+                raise ValueError("Spin tracking currently requires one beam and no collective or scattering effects")
+            for name, command in data["sequence"].items():
+                require_cpu_spin_command(command.get("command"), name, command, spin is not None, self.backend)
+
         self.particle_precision = data0.get("particle precision", "float64").lower()
         if self.particle_precision not in {"float32", "float64"}:
             self.particle_precision = "float64"

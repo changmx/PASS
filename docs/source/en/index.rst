@@ -3,7 +3,7 @@ PASS User Manual
 
 PASS (Particle Accelerator Simulation Studio) provides six-dimensional particle
 tracking using accelerator elements or Twiss transfer maps, with injection,
-RF systems, collective effects, and beam diagnostics.
+RF systems, collective effects, and beam diagnostics. Optional particle spin tracking is available for supported element maps.
 
 Start with :doc:`input_generation` for a Python workflow or :doc:`gui` for the
 graphical interface. Before setting beam parameters, read the coordinate and
@@ -26,6 +26,7 @@ purpose, configuration, physical model, and limits in one place.
 
    injection
    element/index
+   spin_tracking
    twiss
    aperture
    reorganize

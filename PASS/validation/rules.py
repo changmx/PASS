@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field, StrictInt, TypeAdapter, ValidationError
 from PASS.para.schema.bunch import BunchConfig, InjectionItem, OffsetConfig, ScanGridConfig
 from PASS.para.schema.elements import ELEMENT_REGISTRY, ElectronBeamConfig, ElectronCoolerItem, ExciterItem
 from PASS.para.schema.main import MainConfig
-from PASS.para.schema.monitors import DistMonitorItem, ParticleMonitorItem, PhaseAdvanceMonitorItem, StatMonitorItem
+from PASS.para.schema.monitors import DistMonitorItem, ParticleMonitorItem, PhaseAdvanceMonitorItem, SpinMonitorItem, StatMonitorItem
+from PASS.para.schema.spin import require_cpu_spin_command, spin_anomaly, spin_settings
 from PASS.para.schema.slicer import SlicerItem
 from PASS.para.schema.transverse_feedback import TransversePickupItem, TransverseFeedbackItem
 from PASS.para.schema.slow_extraction import SlowExtractionItem, SlowExtractionMonitorItem
@@ -49,6 +50,7 @@ MODELS.update(Injection=InjectionItem,
               StatMonitor=StatMonitorItem,
               DistMonitor=DistMonitorItem,
               ParticleMonitor=ParticleMonitorItem,
+              SpinMonitor=SpinMonitorItem,
               PhaseAdvanceMonitor=PhaseAdvanceMonitorItem,
               SlowExtraction=SlowExtractionItem,
               SlowExtractionMonitor=SlowExtractionMonitorItem,
@@ -428,6 +430,19 @@ class Validator:
         if not is_finite_number(self.circumference) or self.circumference <= 0:
             self.circumference = 0
         self.backend = g.get("Backend (gpu/cpu)", "cpu")
+        self.spin_enabled = False
+        try:
+            spin = spin_settings(g.get("Spin tracking"))
+            self.spin_enabled = spin is not None
+            if spin is not None:
+                spin_anomaly(g.get("Number of Protons"), g.get("Number of Neutrons"), g.get("Number of Charges"), spin.anomaly_g)
+                collective_keys = {"Space charge", "Beam beam", "Electron cloud", "Intrabeam scattering", "Wake field"}
+                for key in collective_keys:
+                    block = self.data.get(key)
+                    if isinstance(block, dict) and block.get("Enabled", False):
+                        self.add((key, ), "spin.collective", "Spin tracking currently requires no collective or scattering effects")
+        except (ValueError, TypeError) as exc:
+            self.add(("Spin tracking", ), "spin.configuration", str(exc))
         self.choice(g, "Backend (gpu/cpu)", {"cpu", "gpu"}, ())
         self.numeric(g, "Transition Gamma", (), positive=True)
         charge = g.get("Number of Charges")
@@ -604,6 +619,10 @@ class Validator:
         if not isinstance(kind, str) or kind not in MODELS:
             self.add((*p, "Command"), "command.unknown", f"未知或缺少 Command：{kind!r}；可选值：{', '.join(MODELS)}")
             return
+        try:
+            require_cpu_spin_command(kind, name, raw, self.spin_enabled, self.backend)
+        except ValueError as exc:
+            self.add(p, "spin.unsupported", str(exc))
         if kind == "Injection":
             v = self.injection(raw, p)
         elif kind == "ElectronCloud" and self.electron_cloud_config is not None and not self.electron_cloud_config.enabled:

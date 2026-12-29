@@ -232,7 +232,24 @@ class MultipoleItem(RampingMagneticElementBase):
 
 class SolenoidItem(MagneticElementBase):
     command: str = Field(default="Solenoid", alias="Command")
-    ks: float = Field(default=0.0, alias="KS")
+    ks: float = Field(default=0.0, alias="KS", allow_inf_nan=False)
+    bz: float | None = Field(default=None, alias="Bz (T)", allow_inf_nan=False)
+    bl: float | None = Field(default=None, alias="BL (T*m)", allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def check_field_mode(self):
+        from PASS.para.schema.spin import physical_solenoid_field
+        physical_solenoid_field(self.ks, self.bz, self.bl, self.length)
+        return self
+
+    def to_sequence_dict(self):
+        """Only serialize a physical field when supplied."""
+        data = self.model_dump(by_alias=True)
+        for field in ("Bz (T)", "BL (T*m)"):
+            if data[field] is None:
+                del data[field]
+        return data
+
     knl: list[float] = Field(default_factory=list, alias="KiL")
     ksl: list[float] = Field(default_factory=list, alias="KiSL")
 

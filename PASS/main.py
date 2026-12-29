@@ -362,6 +362,12 @@ def main(beam0_path: str,
 
         executor = Executor()
         completed = executor.run(sim, seqs, stop_requested=stop_requested)
+        if completed is not False:
+            for beam in sim.beams:
+                p = beam.particles
+                spin = getattr(p, "spin", None)
+                if spin is not None and not bool(p.xp.isfinite(spin[p.tag > 0]).all()):
+                    raise FloatingPointError("nonfinite spin in live particle at simulation completion")
         if completed is not False and on_completed is not None:
             on_completed(sim)
         status, exit_code = ("stopped", 3) if completed is False else ("completed", 0)

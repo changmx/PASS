@@ -8,6 +8,7 @@ from PASS.commands.element.error import AlignmentErrors, FieldErrors
 from PASS.commands.element.fringe import FRINGE_CUDA, _MagnetFringe
 from PASS.commands.element.magnet_maps import _GpuBody, _launch_multipole_bunch, _prepare_multipole_coefficients
 from PASS.commands.element.ramping import configure_magnet_ramping, refresh_magnet_strengths, update_magnet_strengths
+from PASS.commands.spin.transport import multipole_end, spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd, transport_with_center
 from PASS.core.simulation import Simulation
@@ -105,9 +106,14 @@ class Quadrupole(Command):
                     continue
                 if self.ramp is not None:
                     self.update_strengths(bunch.t0)
+                if getattr(beam.particles, "spin", None) is not None:
+                    knl, ksl = self.field_errors.combine([0., self.k1l], [0., self.k1sl])
+                    multipole_end(self, beam, bunch, True, knl, ksl)
                 self.fringe_maps.apply_cpu(self, beam, bunch, turn, True)
                 self._track_quadrupole_cpu(beam, bunch, turn)
                 self.fringe_maps.apply_cpu(self, beam, bunch, turn, False)
+                if getattr(beam.particles, "spin", None) is not None:
+                    multipole_end(self, beam, bunch, False, knl, ksl)
         finally:
             self.alignment_errors.exit_frame(self, beam, turn, masks)
         for bunch in beam.bunches:
@@ -141,10 +147,14 @@ class Quadrupole(Command):
                     self.update_strengths(bunch.t0)
                 separate_fringe = self._sc_nodes or (self.model == "mat-kick-mat" and self.field_errors.active)
                 if separate_fringe:
+                    if getattr(beam.particles, "spin", None) is not None:
+                        self._gpu_spin_edge(beam, bunch, True)
                     self.fringe_maps.apply_gpu(self, beam, bunch, turn, True)
                 self._track_quadrupole_gpu(beam, bunch, turn)
                 if separate_fringe:
                     self.fringe_maps.apply_gpu(self, beam, bunch, turn, False)
+                    if getattr(beam.particles, "spin", None) is not None:
+                        self._gpu_spin_edge(beam, bunch, False)
         finally:
             self.alignment_errors.exit_frame(self, beam, turn, masks, gpu=True)
         for bunch in beam.bunches:
@@ -152,6 +162,16 @@ class Quadrupole(Command):
             if abs(self.length) >= const.eps:
                 bunch.t0 += self.length / (bunch.beta * const.c)
         return True
+
+    def _gpu_spin_edge(self, beam, bunch, entrance):
+        if self.fringe_maps.kill & (1 if entrance else 2):
+            return
+        import cupy as cp
+        from PASS.commands.element.magnet_maps import _upload_coefficients
+        from PASS.commands.spin.gpu_kernel_hooks import poly_device
+        kn, ks, fact = _prepare_multipole_coefficients(self, [0., self.k1l], [0., self.k1sl])
+        buffers = _upload_coefficients(self, "spin_edge", (kn, ks, fact), beam.particles.dtype, cp.cuda.runtime.getDevice())
+        poly_device(beam, bunch, buffers, len(kn) - 1, 1. if entrance else -1., True)
 
     def _track_quadrupole_gpu(self, beam, bunch, turn):
         if self.is_thick and self.model == "mat-kick-mat":
@@ -164,9 +184,10 @@ class Quadrupole(Command):
 
                 def transport(ds, on_center):
                     if self.field_errors.active:
-                        _transport_matrix_errors(matrix,
-                                                 lambda scale: self.field_errors.kick_gpu(beam.particles, bunch.start_idx, bunch.end_idx, scale), ds,
-                                                 self.length, self.integrator, on_center)
+                        _transport_matrix_errors(
+                            matrix,
+                            lambda scale: self.field_errors.kick_gpu(beam.particles, bunch.start_idx, bunch.end_idx, scale, beam=beam, bunch=bunch),
+                            ds, self.length, self.integrator, on_center)
                     else:
                         transport_with_center(matrix, ds, on_center)
 
@@ -202,6 +223,7 @@ class Quadrupole(Command):
         if end <= start:
             return
 
+        spin = spin_stepper(beam, bunch, self)
         alive_before = tag > 0
 
         # chi = q/q0 * m0/m  (for same-species beam, chi = 1)
@@ -210,6 +232,9 @@ class Quadrupole(Command):
         mask = (tag > 0).astype(np.float64)
 
         if not self.is_thick:
+            if spin is not None:
+                knl, ksl = self.field_errors.combine([0., self.k1l], [0., self.k1sl])
+                spin.multipole_kick(x, px, y, py, dp, knl, ksl)
             self._quadrupole_kick_cpu(self.k1l, self.k1sl, x, px, y, py, tag, mask, chi)
             self.field_errors.kick_cpu(x, px, y, py, tag)
             return
@@ -233,14 +258,14 @@ class Quadrupole(Command):
             if self.model == "mat-kick-mat":
                 ds = self.length / self.num_slice
                 for _ in range(self.num_slice):
-                    self._mat_kick_mat_cpu(x, px, y, py, z, dp, tag, mask, chi, beta0, ds)
+                    self._mat_kick_mat_cpu(x, px, y, py, z, dp, tag, mask, chi, beta0, ds, spin=spin)
             else:  # drift-kick-drift-exact
                 ds = self.length / self.num_slice
                 for _ in range(self.num_slice):
                     if self.integrator == "uniform":
-                        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k1, self.k1s, chi, beta0)
+                        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k1, self.k1s, chi, beta0, spin=spin)
                     elif self.integrator == "yoshida4":
-                        self._dkd_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k1, self.k1s, chi, beta0)
+                        self._dkd_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.k1, self.k1s, chi, beta0, spin=spin)
 
         newly_lost = alive_before & (tag < 0)
         if np.any(newly_lost):
@@ -249,16 +274,21 @@ class Quadrupole(Command):
             lost_position[newly_lost] = self.s
             lost_turn[newly_lost] = turn
 
-    def _mat_kick_mat_cpu(self, x, px, y, py, z, dp, tag, mask, chi, beta0, ds, on_center=None):
+    def _mat_kick_mat_cpu(self, x, px, y, py, z, dp, tag, mask, chi, beta0, ds, on_center=None, spin=None):
 
         def advance(length):
             mask[:] = tag > 0
+            if spin is not None and (self.k1 or self.k1s) and np.any(tag > 0):
+                # Sample the native matrix orbit half-way without mutating it.
+                xm, pxm, ym, pym = (value.astype(np.float64, copy=True) for value in (x, px, y, py))
+                self._matrix_cpu(xm, pxm, ym, pym, np.zeros_like(xm), dp, tag, mask, chi, beta0, length / 2.)
+                spin.multipole_body(xm, pxm, ym, pym, dp, [0., self.k1 * length], [0., self.k1s * length])
             self._matrix_cpu(x, px, y, py, z, dp, tag, mask, chi, beta0, length)
 
         if self.field_errors.active:
             from PASS.commands.element.error import _transport_matrix_errors
-            _transport_matrix_errors(advance, lambda scale: self.field_errors.kick_cpu(x, px, y, py, tag, scale), ds, self.length, self.integrator,
-                                     on_center)
+            _transport_matrix_errors(advance, lambda scale: self.field_errors.kick_cpu(x, px, y, py, tag, scale, spin=spin, dp=dp), ds, self.length,
+                                     self.integrator, on_center)
         else:
             transport_with_center(advance, ds, on_center)
 
@@ -383,15 +413,21 @@ class Quadrupole(Command):
         py[active] = py_new[active]
         z[active] += delta_z[active]
 
-    def _dkd_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k1, k1s, chi, beta0, on_center=None):
+    def _dkd_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k1, k1s, chi, beta0, on_center=None, spin=None):
         """Compose three drift-kick-drift steps with Yoshida coefficients."""
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k1, k1s, chi, beta0)
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, k1, k1s, chi, beta0, on_center=on_center)
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k1, k1s, chi, beta0)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k1, k1s, chi, beta0, spin=spin)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, k1, k1s, chi, beta0, on_center=on_center, spin=spin)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, k1, k1s, chi, beta0, spin=spin)
 
-    def _dkd_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k1, k1s, chi, beta0, on_center=None):
+    def _dkd_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, k1, k1s, chi, beta0, on_center=None, spin=None):
         """Apply one drift-kick-drift step; Yoshida composition may use negative ds."""
         self._drift_exact_cpu(ds * 0.5, x, px, y, py, z, dp, tag, mask, beta0)
+        if spin is not None:
+            normal, skew = np.array([0., k1]), np.array([0., k1s])
+            if self.field_errors.active:
+                normal, skew = self.field_errors.combine(normal * self.length, skew * self.length)
+                normal, skew = normal / self.length, skew / self.length
+            spin.multipole_kick(x, px, y, py, dp, normal * ds, skew * ds)
         self._quadrupole_kick_cpu(k1 * ds, k1s * ds, x, px, y, py, tag, mask, chi)
         self.field_errors.kick_cpu(x, px, y, py, tag, ds / self.length)
         if on_center is not None:
@@ -604,8 +640,25 @@ extern "C" __global__ void track_quadrupole_matrix(
 '''
 
 
+def _quad_spin_source():
+    from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, extend_main, replace_once as sub, readonly_shadow
+    s = extend_main(QUAD_MATRIX_BODY, "track_quadrupole_matrix", "index", ", double spin_k, double spin_skew, int spin_kill")
+    s = sub(
+        s, "    if (!pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, kn, ks, inv_fact, order, fringe, frngmax, kill, f1, f2, true)) {",
+        "    if(!(spin_kill&1)) sp.quad_edge(xi,pxi,yi,pyi,dpi,spin_k,spin_skew,1.);\n    if (!pass_fringe(xi, pxi, yi, pyi, zi, dpi, inv_gamma, kn, ks, inv_fact, order, fringe, frngmax, kill, f1, f2, true)) {"
+    )
+    s = sub(s, "        pass_real_t absK = fabs(K);",
+            "        sp.quad_body(u,pu,v,pv,dpi,cos_theta,sin_theta,K,ds,spin_k,spin_skew);\n        pass_real_t absK = fabs(K);")
+    s = sub(s, "    x[index] = xi;",
+            "    if(tag[index]>0 && !(spin_kill&2)) sp.quad_edge(xi,pxi,yi,pyi,dpi,spin_k,spin_skew,-1.);\n    x[index] = xi;")
+    s = s.replace("PassSpin sp(spins,index,spin_bg,spin_G,spin_edges);", "PassSpin sp(spins,index,spin_bg,spin_G,spin_edges); bool spin_alive=true;")
+    s = s.replace("tag[index] = -abs(tag[index]);", "spin_alive=false;")
+    s = s.replace("if(tag[index]>0 && !(spin_kill&2))", "if(spin_alive && !(spin_kill&2))")
+    return SPIN_CUDA + readonly_shadow(s)
+
+
 @lru_cache(maxsize=None)
-def _get_quadrupole_kernel(dtype, fringe_active=False):
+def _get_quadrupole_kernel(dtype, fringe_active=False, spin=False):
     try:
         import cupy as cp
     except (ImportError, OSError) as exc:
@@ -613,7 +666,7 @@ def _get_quadrupole_kernel(dtype, fringe_active=False):
 
     dtype = np.dtype(dtype)
     return cp.RawKernel(
-        CUDA_REAL_PREAMBLE + FRINGE_CUDA + QUAD_MATRIX_BODY,
+        CUDA_REAL_PREAMBLE + FRINGE_CUDA + (_quad_spin_source() if spin else QUAD_MATRIX_BODY),
         "track_quadrupole_matrix",
         options=("--std=c++14", f"-DPASS_USE_FLOAT={int(dtype == np.dtype(np.float32))}", f"-DPASS_ENABLE_FRINGE={int(fringe_active)}"),
     )
@@ -640,11 +693,18 @@ def _launch_quadrupole_bunch(element, beam, bunch, length=None, num_slices=None,
         if fringe_active:
             buffers = _upload_coefficients(element, "fringe", coefficients, p.dtype, cp.cuda.runtime.getDevice())
             order = len(coefficients[0]) - 1
+    has_spin = getattr(p, 'spin', None) is not None
     kernel = _get_quadrupole_kernel(p.dtype.str, fringe_active)
     real = p.real
     threads = 256
     blocks = (n + threads - 1) // threads
-    kernel((blocks, ), (threads, ), (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(
-        bunch.start_idx), np.int32(bunch.end_idx), real(bunch.beta), real(bunch.beta * bunch.gamma), real(1.0 / bunch.gamma), real(
-            length / num_slices), real(element.cos_theta), real(element.sin_theta), real(element.k_eff_base), np.int32(num_slices), real(
-                element.s), np.int32(turn), *buffers, np.int32(order), *element.fringe_maps.arguments(real, fringe_active)))
+    args = (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn,
+            np.int32(bunch.start_idx), np.int32(bunch.end_idx), real(bunch.beta), real(bunch.beta * bunch.gamma), real(1.0 / bunch.gamma),
+            real(length / num_slices), real(element.cos_theta), real(element.sin_theta), real(element.k_eff_base), np.int32(num_slices),
+            real(element.s), np.int32(turn), *buffers, np.int32(order), *element.fringe_maps.arguments(real, fringe_active))
+    if has_spin:
+        from PASS.commands.spin.gpu_kernel_hooks import spin_launch_args
+        shadow = _get_quadrupole_kernel(p.dtype.str, fringe_active, True)
+        shadow((blocks, ), (threads, ), args + spin_launch_args(beam, bunch) +
+               (np.float64(element.k1), np.float64(element.k1s), np.int32(element.fringe_maps.kill if include_fringe else 3)))
+    kernel((blocks, ), (threads, ), args)
