@@ -47,7 +47,8 @@ def spin_settings(value):
 def spin_anomaly(protons, neutrons, charge, override=None):
     """G = (g-2)/2 for the tracked charge state, not a mass/charge proxy.
 
-    Values for H+, D+, and 3He2+ use the usual bare-nucleus magnetic moments.
+    NIST CODATA 2022 bare nuclear moments and mass ratios give
+    G = (mu/mu_N) * (m/m_p) / (2 * Z * I) - 1 for spin quantum number I.
     PASS's own species catalog supplies the actual charge-state rest energy.
     """
     if override is not None:
@@ -58,10 +59,10 @@ def spin_anomaly(protons, neutrons, charge, override=None):
     values = {
         (1, 0, 1): 1.79284734463,
         (1, 0, -1): 1.79284734463,
-        (1, 1, 1): -0.1429872725,
-        (2, 1, 2): -4.18415368,
-        (0, 0, -1): 0.00115965218059,
-        (0, 0, 1): 0.00115965218059,
+        (1, 1, 1): -0.14298726968,
+        (2, 1, 2): -4.18415374991,
+        (0, 0, -1): 0.00115965218046,
+        (0, 0, 1): 0.00115965218046,
     }
     try:
         return values[protons, neutrons, charge]
@@ -83,28 +84,40 @@ def physical_solenoid_field(ks, bz, bl, length):
     return field
 
 
-def require_cpu_spin_command(kind, name, parameters, spin_enabled, backend):
+def _require_uniform_gpu_solenoid(name, data, space_charge_enabled):
+    """Check the pure-field constraint before any GPU kernel is launched."""
+    for key in ("kil", "kisl", "field error knl", "field error ksl"):
+        if key in data and not isinstance(data[key], list):
+            raise ValueError(f"{name}: {key} must be a list of multipole coefficients")
+    overlay = any(data.get("kil", [])) or any(data.get("kisl", []))
+    field_error = data.get("is field error") and (any(data.get("field error knl", [])) or any(data.get("field error ksl", [])))
+    misaligned = data.get("is alignment error") and any(data.get(key) for key in ("alignment dx (m)", "alignment dy (m)", "alignment dpsi (rad)"))
+    if overlay or field_error or misaligned or (space_charge_enabled and data.get("space charge") is not None):
+        raise ValueError(
+            f"{name}: GPU solenoids with spin tracking or a physical field require a pure aligned uniform field without internal space charge")
+
+
+def require_cpu_spin_command(kind, name, parameters, spin_enabled, backend, *, space_charge_enabled=False):
     """Fail closed for field models whose spin transport is not implemented."""
     key = str(kind).casefold()
     data = {str(k).casefold(): v for k, v in parameters.items()}
     if key == "spinmonitor" and not spin_enabled:
         raise ValueError(f"{name}: SpinMonitor requires Spin tracking.Enabled=true")
+    if backend == "gpu" and key == "solenoid" and (spin_enabled or data.get("bz (t)") is not None or data.get("bl (t*m)") is not None):
+        _require_uniform_gpu_solenoid(name, data, space_charge_enabled)
     if not spin_enabled:
         return
-    if backend == "gpu":
-        if key not in {
-                "injection", "drift", "marker", "solenoid", "spinmonitor", "sbend", "quadrupole", "sextupole", "octupole", "multipole", "rfcavity"
-        }:
-            raise ValueError(f"{name}: GPU spin has no verified map for {kind}")
-        if key == "solenoid" and (data.get("is field error") or data.get("is alignment error") or any(data.get("kil") or [])
-                                  or any(data.get("kisl") or [])):
-            raise ValueError(f"{name}: GPU spin pilot does not support solenoid overlays or misalignments")
-    if key not in {
-            "injection", "sortbunch", "reorganizebunch", "slicer", "drift", "marker", "sbend", "quadrupole", "sextupole", "octupole", "multipole",
-            "solenoid", "rfcavity", "statmonitor", "distmonitor", "phaseadvancemonitor", "particlemonitor", "spinmonitor"
-    }:
+    supported = {
+        "injection", "drift", "marker", "solenoid", "spinmonitor", "sbend", "quadrupole", "sextupole", "octupole", "multipole", "rfcavity", "kicker",
+        "exciter", "acdipole", "bump"
+    }
+    if backend == "cpu":
+        supported.update({"sortbunch", "reorganizebunch", "slicer", "statmonitor", "distmonitor", "phaseadvancemonitor", "particlemonitor"})
+    if key not in supported:
         raise ValueError(f"{name}: {kind} has no validated spin map; cannot track polarization through it")
-    if key == "sbend" and (data.get("is ramping") or data.get("k0l ramping filepath")):
-        raise ValueError(f"{name}: upstream PASS 0.6.3 does not apply SBend ramping inputs; supply the intended normalized strengths")
+    if key == "sbend" and (data.get("is ramping") or data.get("k0l ramping file") or data.get("k0l ramping filepath")):
+        raise ValueError(f"{name}: SBend ramping is unsupported; supply the intended normalized strength")
+    if key == "kicker" and data.get("is ramping"):
+        raise ValueError(f"{name}: Kicker ramping is unsupported; use Bump for a time-dependent magnetic kick")
     if data.get("space charge") is not None:
         raise ValueError(f"{name}: internal space charge has no spin map; disable it for particle-level Spin tracking")

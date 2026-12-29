@@ -6,7 +6,8 @@ import numpy as np
 
 from PASS.commands.command import Command
 from PASS.commands.element.error import AlignmentErrors, FieldErrors
-from PASS.commands.element.magnet_maps import _GpuBody, _launch_multipole_bunch, _prepare_multipole_coefficients
+from PASS.commands.element.magnet_maps import _GpuBody, _invalid_thin_entry_cpu, _launch_multipole_bunch, _prepare_multipole_coefficients, _record_thin_losses_cpu
+from PASS.commands.spin.transport import multipole_end, spin_stepper
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import print_element_slicing, configure_element_slicing, run_body_slices, transport_dkd, transport_with_center
 from PASS.core.simulation import Simulation
@@ -128,7 +129,11 @@ class Kicker(Command):
                     self._track_kicker_body_gpu(beam, bunch, turn)
             else:
                 p = beam.particles
+                has_spin = kick_active and getattr(p, "spin", None) is not None
                 kernel = _get_kicker_kernel(p.dtype.str)
+                if has_spin:
+                    from PASS.commands.spin.gpu_kernel_hooks import spin_launch_args
+                    spin_kernel = _get_kicker_kernel(p.dtype.str, True)
                 hkick = self.hkick if kick_active else 0.0
                 vkick = self.vkick if kick_active else 0.0
                 hk = self.hk if kick_active else 0.0
@@ -140,14 +145,15 @@ class Kicker(Command):
                     if n > 0:
                         threads = 256
                         blocks = (n + threads - 1) // threads
-                        kernel(
-                            (blocks, ),
-                            (threads, ),
-                            (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end),
-                             p.real(bunch.beta * bunch.gamma), p.real(1.0 / bunch.gamma), np.float64(self.length), p.real(hkick), p.real(vkick),
-                             p.real(hk), p.real(vk), np.int32(self.num_slice), np.int32(1 if self.integrator == "yoshida4" else 0), p.real(
-                                 self.s), np.int32(turn), np.int32(1 if self.is_thick else 0)),
-                        )
+                        args = (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end),
+                                p.real(bunch.beta * bunch.gamma), p.real(1.0 / bunch.gamma), np.float64(self.length), np.float64(hkick),
+                                np.float64(vkick), p.real(hk), p.real(vk), np.int32(self.num_slice),
+                                np.int32(1 if self.integrator == "yoshida4" else 0), p.real(self.s), np.int32(turn),
+                                np.int32(1 if self.is_thick else 0))
+                        # Keep orbital rounding independent of the spin compiler path.
+                        if has_spin:
+                            spin_kernel((blocks, ), (threads, ), spin_launch_args(beam, bunch) + args)
+                        kernel((blocks, ), (threads, ), args)
         finally:
             self.alignment_errors.exit_frame(self, beam, turn, masks, gpu=True)
         for bunch in beam.bunches:
@@ -194,12 +200,27 @@ class Kicker(Command):
 
         mask = (tag > 0).astype(np.float64)
         kick_active = self._is_kick_active(turn)
-
+        drift_only = not kick_active or (self.is_thick and abs(self.hkick) < const.eps and abs(self.vkick) < const.eps
+                                         and not self.field_errors.active)
+        spin = None if drift_only else spin_stepper(beam, bunch, self)
         if not self.is_thick:
-            if kick_active:
-                self._dipole_kick_cpu(self.hkick, self.vkick, px, py, tag, mask)
-                self.field_errors.kick_cpu(x, px, y, py, tag)
+            if not kick_active or not (self.hkick or self.vkick or self.field_errors.active):
+                return
+            # Normal and skew integrated dipole fields give -dpx and +dpy.
+            normal, skew = self.field_errors.combine([-self.hkick], [self.vkick])
+            invalid = _invalid_thin_entry_cpu(p, bunch, normal, skew)
+            if spin is not None:
+                spin.multipole_kick(x, px, y, py, dp, normal, skew)
+            self._dipole_kick_cpu(self.hkick, self.vkick, px, py, tag, mask)
+            self.field_errors.kick_cpu(x, px, y, py, tag)
+            _record_thin_losses_cpu(p, bunch, invalid, self.s, turn)
             return
+
+        spin_fields = None
+        if spin is not None:
+            normal, skew = self.field_errors.combine([-self.hkick], [self.vkick])
+            multipole_end(self, beam, bunch, True, normal, skew)
+            spin_fields = (spin, normal / self.length, skew / self.length)
 
         if self._sc_nodes:
             if kick_active:
@@ -219,29 +240,34 @@ class Kicker(Command):
             run_body_slices(self, beam, bunch, turn, transport, in_magnetic_frame=kick_active)
             return
 
-        if not kick_active or ((abs(self.hkick) < const.eps and abs(self.vkick) < const.eps) and not self.field_errors.active):
+        if drift_only:
             self._drift_exact_cpu(self.length, x, px, y, py, z, dp, tag, mask, inv_gamma_sq)
         else:
             ds = self.length / self.num_slice
             for _ in range(self.num_slice):
                 if self.integrator == "uniform":
-                    self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds, self.hk, self.vk, inv_gamma_sq)
+                    self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds, self.hk, self.vk, inv_gamma_sq, spin_fields=spin_fields)
                 elif self.integrator == "yoshida4":
-                    self._dkd_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.hk, self.vk, inv_gamma_sq)
+                    self._dkd_yoshida4_cpu(x, px, y, py, z, dp, tag, mask, ds, self.hk, self.vk, inv_gamma_sq, spin_fields=spin_fields)
 
+        if spin is not None:
+            multipole_end(self, beam, bunch, False, normal, skew)
         newly_lost = alive_before & (tag <= 0)
         lost_position[newly_lost] = self.s
         lost_turn[newly_lost] = turn
 
-    def _dkd_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, hk, vk, inv_gamma_sq, on_center=None):
+    def _dkd_yoshida4_cpu(self, x, px, y, py, z, dp, tag, mask, ds, hk, vk, inv_gamma_sq, on_center=None, spin_fields=None):
         """Compose three drift-kick-drift steps with Yoshida coefficients."""
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, hk, vk, inv_gamma_sq)
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, hk, vk, inv_gamma_sq, on_center=on_center)
-        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, hk, vk, inv_gamma_sq)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, hk, vk, inv_gamma_sq, spin_fields=spin_fields)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z0, hk, vk, inv_gamma_sq, on_center=on_center, spin_fields=spin_fields)
+        self._dkd_step_cpu(x, px, y, py, z, dp, tag, mask, ds * const.yoshida_z1, hk, vk, inv_gamma_sq, spin_fields=spin_fields)
 
-    def _dkd_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, hk, vk, inv_gamma_sq, on_center=None):
+    def _dkd_step_cpu(self, x, px, y, py, z, dp, tag, mask, ds, hk, vk, inv_gamma_sq, on_center=None, spin_fields=None):
         """Apply one drift-kick-drift step; Yoshida composition may use negative ds."""
         self._drift_exact_cpu(ds * 0.5, x, px, y, py, z, dp, tag, mask, inv_gamma_sq)
+        if spin_fields is not None:
+            spin, normal, skew = spin_fields
+            spin.multipole_kick(x, px, y, py, dp, normal * ds, skew * ds)
         self._dipole_kick_cpu(hk * ds, vk * ds, px, py, tag, mask)
         self.field_errors.kick_cpu(x, px, y, py, tag, ds / self.length)
         if on_center is not None:
@@ -256,7 +282,7 @@ class Kicker(Command):
         momentum_ratio = 1.0 + dp
         pz_sq = momentum_ratio**2 - px**2 - py**2
 
-        valid = pz_sq > 0.0
+        valid = (momentum_ratio > 0.) & (pz_sq > 0.) & np.isfinite(pz_sq)
         alive = tag > 0
         newly_lost = alive & ~valid
         tag[newly_lost] = -np.abs(tag[newly_lost])
@@ -324,7 +350,7 @@ __device__ inline bool kicker_drift(
         return false;
     pass_real_t momentum_ratio = (pass_real_t)1 + dp;
     pass_real_t pz_sq = momentum_ratio * momentum_ratio - px * px - py * py;
-    if (!(pz_sq > (pass_real_t)0)) {
+    if (!(momentum_ratio > 0. && pz_sq > 0. && isfinite(pz_sq))) {
         tag = -abs(tag);
         lost_position[0] = (float)s_position;
         lost_turn[0] = turn;
@@ -344,6 +370,12 @@ __device__ inline bool kicker_drift(
 }
 
 extern "C" __global__ void transfer_kicker(
+#if PASS_SPIN
+    double* __restrict__ spin,
+    double spin_beta_gamma,
+    double anomaly,
+    int edges,
+#endif
     pass_real_t* __restrict__ x,
     pass_real_t* __restrict__ px,
     pass_real_t* __restrict__ y,
@@ -358,8 +390,8 @@ extern "C" __global__ void transfer_kicker(
     pass_real_t reference_beta_gamma,
     pass_real_t inv_gamma,
     double length,
-    pass_real_t hkick,
-    pass_real_t vkick,
+    double hkick,
+    double vkick,
     pass_real_t hk,
     pass_real_t vk,
     int num_slice,
@@ -372,9 +404,29 @@ extern "C" __global__ void transfer_kicker(
     if (i >= end_index || tag[i] <= 0)
         return;
 
+#if PASS_SPIN
+    PassSpin sp(spin, i, spin_beta_gamma, anomaly, edges);
+#endif
     if (!is_thick) {
-        px[i] += hkick;
-        py[i] += vkick;
+        if (hkick == 0. && vkick == 0.)
+            return;
+#if PASS_SPIN
+        sp.thin_dipole(px[i], py[i], dp[i], hkick, vkick);
+#else
+        double momentum_ratio = 1. + (double)dp[i], r2 = momentum_ratio * momentum_ratio;
+        double ps2_entry = r2 - (double)px[i] * px[i] - (double)py[i] * py[i];
+        double px_exit = px[i] + hkick, py_exit = py[i] + vkick;
+        double ps2_exit = r2 - px_exit * px_exit - py_exit * py_exit;
+        // Preserve the native orbit rounding independently of the FP64 spin kick.
+        px[i] += (pass_real_t)hkick;
+        py[i] += (pass_real_t)vkick;
+        double ps2_stored = r2 - (double)px[i] * px[i] - (double)py[i] * py[i];
+        if (!(momentum_ratio > 0. && isfinite(r2) && ps2_entry > 0. && ps2_exit > 0. && ps2_stored > 0.)) {
+            tag[i] = -tag[i];
+            lost_position[i] = s_position;
+            lost_turn[i] = turn;
+        }
+#endif
         return;
     }
 
@@ -385,6 +437,7 @@ extern "C" __global__ void transfer_kicker(
     int lt = lost_turn[i];
 
     if (abs(hkick) < PASS_EPS && abs(vkick) < PASS_EPS) {
+#if !PASS_SPIN
         if (kicker_drift(xi, yi, zi, pxi, pyi, dpi, ti, &lp, &lt, reference_beta_gamma, inv_gamma, length, s_position, turn)) {
             x[i] = xi;
             y[i] = yi;
@@ -393,9 +446,14 @@ extern "C" __global__ void transfer_kicker(
         tag[i] = ti;
         lost_position[i] = lp;
         lost_turn[i] = lt;
+#endif
         return;
     }
 
+#if PASS_SPIN
+    if (sp.edges)
+        sp.magnetic(pxi, pyi, dpi, 0., 0., (double)vk * xi - (double)hk * yi, false);
+#endif
     const double ds = length / (double)num_slice;
     for (int slice = 0; slice < num_slice && ti > 0; ++slice) {
         int nsteps = yoshida4 ? 3 : 1;
@@ -406,12 +464,19 @@ extern "C" __global__ void transfer_kicker(
                 break;
             if (ti <= 0)
                 break;
+#if PASS_SPIN
+            sp.magnetic(pxi, pyi, dpi, vk * eff, -hk * eff, 0., true);
+#endif
             pxi += hk * eff;
             pyi += vk * eff;
             if (!kicker_drift(xi, yi, zi, pxi, pyi, dpi, ti, &lp, &lt, reference_beta_gamma, inv_gamma, eff * (pass_real_t)0.5, s_position, turn))
                 break;
         }
     }
+#if PASS_SPIN
+    if (ti > 0 && sp.edges)
+        sp.magnetic(pxi, pyi, dpi, 0., 0., (double)hk * yi - (double)vk * xi, false);
+#else
     x[i] = xi;
     px[i] = pxi;
     y[i] = yi;
@@ -420,6 +485,7 @@ extern "C" __global__ void transfer_kicker(
     tag[i] = ti;
     lost_position[i] = lp;
     lost_turn[i] = lt;
+#endif
 }
 '''
 
@@ -427,14 +493,16 @@ KICKER_SOURCE = CUDA_REAL_PREAMBLE + KICKER_KERNEL_BODY
 
 
 @lru_cache(maxsize=None)
-def _get_kicker_kernel(dtype):
+def _get_kicker_kernel(dtype, has_spin=False):
     try:
         import cupy as cp
     except (ImportError, OSError) as exc:
         raise RuntimeError("GPU Kicker tracking requires CUDA dependencies.") from exc
     dtype = np.dtype(dtype)
+    if has_spin:
+        from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA
     return cp.RawKernel(
-        KICKER_SOURCE,
+        (SPIN_CUDA if has_spin else "") + KICKER_SOURCE,
         "transfer_kicker",
-        options=("--std=c++14", f"-DPASS_USE_FLOAT={int(dtype == np.dtype(np.float32))}"),
+        options=("--std=c++14", f"-DPASS_USE_FLOAT={int(dtype == np.dtype(np.float32))}", f"-DPASS_SPIN={int(has_spin)}"),
     )

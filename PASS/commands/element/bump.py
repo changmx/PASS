@@ -4,6 +4,7 @@ import logging
 import numpy as np
 
 from PASS.commands.command import Command
+from PASS.commands.spin.transport import transverse_magnetic_kick
 from PASS.utils.constants import const
 from PASS.utils.aperture import check_aperture_cpu, check_aperture_gpu
 from PASS.utils.slicing import configure_element_slicing, run_body_slices
@@ -24,6 +25,10 @@ def _drift(p, bunch, length, s0, turn):
     transverse = px * px + py * py
     longitudinal = (1 + dp)**2 - transverse
     lost = (tag > 0) & ((longitudinal <= 0) | (dp <= -1) | ~xp.isfinite(longitudinal))
+    if p.dtype == np.float32:
+        # BMT needs a forward trajectory at the stored coordinates in FP64.
+        ps2_stored = (1. + dp.astype(xp.float64))**2 - px.astype(xp.float64)**2 - py.astype(xp.float64)**2
+        lost |= (tag > 0) & ~(ps2_stored > 0.)
     tag[lost] = -xp.abs(tag[lost])
     p.lost_turn[bunch_slice][lost] = turn
     p.lost_position[bunch_slice][lost] = s0
@@ -83,12 +88,16 @@ class Bump(Command):
 
         beam, turn = sim.beams[self.beam_id], int(sim.state.turn)
         p = beam.particles
-        key = (cp.cuda.runtime.getDevice(), p.dtype)
+        has_spin = self.enabled and getattr(p, "spin", None) is not None
+        if has_spin:
+            from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, spin_launch_args
+        key = (cp.cuda.runtime.getDevice(), p.dtype, has_spin)
         if key not in self._gpu_cache:
             self._gpu_cache[key] = (
-                cp.RawKernel(_bump_kernel_source(),
-                             "track_bump",
-                             options=("--std=c++17", "--fmad=false", f"-DPASS_USE_FLOAT={int(p.dtype == np.float32)}")),
+                cp.RawKernel(
+                    (SPIN_CUDA if has_spin else "") + _bump_kernel_source(),
+                    "track_bump",
+                    options=("--std=c++17", "--fmad=false", f"-DPASS_USE_FLOAT={int(p.dtype == np.float32)}", f"-DPASS_SPIN={int(has_spin)}")),
                 # Raw pointer indexing requires a known layout: TFS/pandas
                 # tables can be Fortran-contiguous rather than row-major.
                 cp.asarray(np.ascontiguousarray(self.waveform)),
@@ -106,12 +115,13 @@ class Bump(Command):
                 continue
             offset_s = 0.0
             count = bunch.end_idx - bunch.start_idx
+            spin_args = spin_launch_args(beam, bunch) if has_spin else ()
 
             def launch(before, fraction, after, *, repeats=1):
                 nonlocal offset_s
                 if count:
                     kernel(((count + 255) // 256, ), (256, ),
-                           (p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, table, outside, np.int32(
+                           (*spin_args, p.x, p.px, p.y, p.py, p.z, p.dp, p.tag, p.lost_position, p.lost_turn, table, outside, np.int32(
                                bunch.start_idx), np.int32(bunch.end_idx), np.int32(len(self.waveform)), np.int32(turn), np.int32(repeats),
                             np.int32(self.enabled and fraction != 0.), np.int32(self.time_mode == "particle"), np.int32(not self._warned),
                             np.float64(before), np.float64(after), np.float64(fraction), np.float64(self.s - self.length + offset_s),
@@ -180,9 +190,25 @@ class Bump(Command):
                     times = xp.full(int(alive.sum()), reference_time + self.time_offset)
                 if not self._warned and bool(xp.any((times < self._warning_start) | (times > self._warning_end))):
                     self._warn_outside()
-                for column, name in ((1, "px"), (2, "py")):
-                    values = xp.interp(times, table[:, 0], table[:, column])
-                    getattr(p, name)[bunch_slice][alive] += (fraction * values).astype(p.dtype)
+                dpx = fraction * xp.interp(times, table[:, 0], table[:, 1])
+                dpy = fraction * xp.interp(times, table[:, 0], table[:, 2])
+                px, py = p.px[bunch_slice], p.py[bunch_slice]
+                if p.dtype == np.float32:
+                    momentum_ratio = 1. + p.dp[bunch_slice][alive].astype(xp.float64)
+                    ps2_exit = momentum_ratio**2 - (px[alive] + dpx)**2 - (py[alive] + dpy)**2
+                if getattr(p, "spin", None) is not None:
+                    # Combine both signed impulses at the same kick center before changing the momentum.
+                    spin = p.spin[bunch_slice]
+                    spin[alive] = transverse_magnetic_kick(spin[alive], beam.spin_anomaly, bunch.p0 / bunch.m0, px[alive], py[alive],
+                                                           p.dp[bunch_slice][alive], dpx, dpy)
+                # Keep the original orbital rounding and check the unrounded kick as well.
+                px[alive] += dpx.astype(p.dtype, copy=False)
+                py[alive] += dpy.astype(p.dtype, copy=False)
+                if p.dtype == np.float32:
+                    lost = xp.flatnonzero(alive)[~(ps2_exit > 0.)]
+                    p.tag[bunch_slice][lost] *= -1
+                    p.lost_turn[bunch_slice][lost] = turn
+                    p.lost_position[bunch_slice][lost] = self.s - self.length + offset_s
 
             def advance(ds):
                 nonlocal offset_s
@@ -239,7 +265,13 @@ __device__ bool bump_drift(
     R transverse = px * px + py * py;
     R one = (R)1 + dp;
     R longitudinal = one * one - transverse;
-    if (longitudinal <= (R)0 || dp <= (R)-1 || !isfinite(longitudinal)) {
+    bool valid = longitudinal > (R)0 && dp > (R)-1 && isfinite(longitudinal);
+#if PASS_USE_FLOAT
+    double momentum_ratio = 1. + (double)dp;
+    double ps2_stored = momentum_ratio * momentum_ratio - (double)px * px - (double)py * py;
+    valid = valid && ps2_stored > 0.;
+#endif
+    if (!valid) {
         tag = -abs(tag);
         lost_s = (float)s0;
         lost_turn = turn;
@@ -258,6 +290,12 @@ __device__ bool bump_drift(
 }
 
 extern "C" __global__ void track_bump(
+#if PASS_SPIN
+    double* __restrict__ spin,
+    double reference_beta_gamma,
+    double anomaly,
+    int edges,
+#endif
     R* x,
     R* px,
     R* y,
@@ -294,6 +332,9 @@ extern "C" __global__ void track_bump(
     int i = start + blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= end || tag[i] <= 0)
         return;
+#if PASS_SPIN
+    PassSpin sp(spin, i, reference_beta_gamma, anomaly, edges);
+#endif
     R xi = x[i], yi = y[i], zi = z[i], pxi = px[i], pyi = py[i], dpi = dp[i];
     int ti = tag[i], lt = lost_turn[i];
     float ls = lost_position[i];
@@ -336,8 +377,24 @@ extern "C" __global__ void track_bump(
                     v = table[3 * lo + 2] + (table[3 * hi + 2] - table[3 * lo + 2]) / width * dt;
                 }
             }
-            pxi += (R)(fraction * h);
-            pyi += (R)(fraction * v);
+            double dpx = fraction * h, dpy = fraction * v;
+#if PASS_USE_FLOAT
+            double momentum_ratio = 1. + (double)dpi, px_exit = pxi + dpx, py_exit = pyi + dpy;
+            double ps2_exit = momentum_ratio * momentum_ratio - px_exit * px_exit - py_exit * py_exit;
+#endif
+#if PASS_SPIN
+            sp.thin_dipole(pxi, pyi, dpi, dpx, dpy);
+#endif
+            pxi += (R)dpx;
+            pyi += (R)dpy;
+#if PASS_USE_FLOAT
+            if (!(ps2_exit > 0.)) {
+                ti = -abs(ti);
+                ls = (float)s0;
+                lt = turn;
+                break;
+            }
+#endif
         }
         if (!bump_drift(xi, yi, zi, pxi, pyi, dpi, ti, ls, lt, inv_gamma2, after, s0, turn))
             break;

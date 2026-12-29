@@ -3,6 +3,7 @@ import logging
 import numpy as np
 
 from PASS.commands.command import Command
+from PASS.commands.spin.bmt import rotate_vectors
 from PASS.core.simulation import Simulation
 from PASS.core.beam import Beam
 from PASS.core.bunch import BunchInfo
@@ -299,9 +300,32 @@ class Exciter(Command):
         with np.errstate(over='ignore', invalid='ignore'):
             ps2 = (1 + dp)**2 - px.astype(np.float64)**2 - py.astype(np.float64)**2
         invalid = alive & (~np.isfinite(ps2) | (ps2 <= 0))
+        # Require a forward trajectory both before and after FP32 storage.
+        if p.dtype == np.float32:
+            with np.errstate(over='ignore', invalid='ignore'):
+                px_exit = px0 + kick if self.is_x else px0
+                py_exit = py0 if self.is_x else py0 + kick
+                ps2_exit = (1 + dp)**2 - px_exit**2 - py_exit**2
+            invalid |= active & (~np.isfinite(ps2_exit) | (ps2_exit <= 0))
         tag[invalid] = -np.abs(tag[invalid])
         p.lost_position[start:end][invalid] = self.s
         p.lost_turn[start:end][invalid] = turn
+
+        if getattr(p, "spin", None) is not None:
+            # Thin electrostatic plates. Keep the prescribed orbit's fixed |P| and
+            # sample beta at the midpoint of the signed transverse impulse.
+            keep = active & (tag > 0) & (kick != 0.)
+            dpx, dpy = (kick[keep], 0.) if self.is_x else (0., kick[keep])
+            momentum_ratio = 1. + dp[keep]
+            px_mid = px0[keep] + .5 * dpx
+            py_mid = py0[keep] + .5 * dpy
+            ps_mid = np.sqrt(momentum_ratio**2 - px_mid**2 - py_mid**2)
+            reference_beta_gamma = bunch.p0 / bunch.m0
+            gamma = np.hypot(1., reference_beta_gamma * momentum_ratio)
+            scale = (beam.spin_anomaly + 1. / (gamma + 1.)) * reference_beta_gamma**2 / gamma
+            rotation = np.column_stack((-ps_mid * dpy, ps_mid * dpx, px_mid * dpy - py_mid * dpx))
+            spin = p.spin[start:end]
+            spin[keep] = rotate_vectors(spin[keep], scale[:, None] * rotation)
 
 
 CUDA_REAL_PREAMBLE = r'''
@@ -396,6 +420,12 @@ __device__ double _sweep_phase(
 }
 
 extern "C" __global__ void track_exciter(
+#if PASS_SPIN
+    double* __restrict__ spin,
+    double reference_beta_gamma,
+    double anomaly,
+    int edges,
+#endif
     pass_real_t* __restrict__ px,
     pass_real_t* __restrict__ py,
     const pass_real_t* __restrict__ z,
@@ -473,16 +503,32 @@ extern "C" __global__ void track_exciter(
         waveform *= argument > 0 ? sqrt(am_scale / denominator) : 0.;
     }
     double kick = amplitude * waveform;
+    double dpx = direction == 0 ? kick : 0., dpy = direction == 0 ? 0. : kick;
+    double px_exit = (double)px[i] + dpx, py_exit = (double)py[i] + dpy;
+    double ps2_exit = r * r - px_exit * px_exit - py_exit * py_exit;
+#if PASS_SPIN
+    double px_mid = (double)px[i] + .5 * dpx, py_mid = (double)py[i] + .5 * dpy;
+#endif
     if (direction == 0)
         px[i] += kick;
     else
         py[i] += kick;
     ps2 = r * r - (double)px[i] * px[i] - (double)py[i] * py[i];
-    if (!isfinite(ps2) || ps2 <= 0) {
+    if (!isfinite(ps2_exit) || ps2_exit <= 0 || !isfinite(ps2) || ps2 <= 0) {
         tag[i] = -abs(tag[i]);
         lost_position[i] = (float)s0;
         lost_turn[i] = turn;
+        return;
     }
+#if PASS_SPIN
+    if (kick != 0.) {
+        PassSpin sp(spin, i, reference_beta_gamma, anomaly, edges);
+        double ps_mid = sqrt(r * r - px_mid * px_mid - py_mid * py_mid);
+        double gamma = hypot(1., reference_beta_gamma * r);
+        double scale = (anomaly + 1. / (gamma + 1.)) * reference_beta_gamma * reference_beta_gamma / gamma;
+        sp.rot(-scale * ps_mid * dpy, scale * ps_mid * dpx, scale * (px_mid * dpy - py_mid * dpx));
+    }
+#endif
 }
 '''
 
@@ -494,13 +540,19 @@ def launch_exciter(element, sim, bunch):
         import cupy as cp
     except (ImportError, OSError) as exc:
         raise RuntimeError("GPU Exciter tracking requires the optional 'gpu' dependencies.") from exc
-    p = sim.beams[element.beam_id].particles
-    key = (cp.cuda.runtime.getDevice(), np.dtype(p.dtype))
+    beam = sim.beams[element.beam_id]
+    p = beam.particles
+    has_spin = getattr(p, "spin", None) is not None
+    spin_args = ()
+    if has_spin:
+        from PASS.commands.spin.gpu_kernel_hooks import SPIN_CUDA, spin_launch_args
+        spin_args = spin_launch_args(beam, bunch)
+    key = (cp.cuda.runtime.getDevice(), np.dtype(p.dtype), has_spin)
     if key not in element._gpu_cache:
         kernel = cp.RawKernel(
-            CUDA_REAL_PREAMBLE + EXCITER_BODY,
+            (SPIN_CUDA if has_spin else "") + CUDA_REAL_PREAMBLE + EXCITER_BODY,
             "track_exciter",
-            options=("--std=c++14", "--fmad=false", f"-DPASS_USE_FLOAT={int(p.dtype == np.dtype(np.float32))}"),
+            options=("--std=c++14", "--fmad=false", f"-DPASS_USE_FLOAT={int(p.dtype == np.dtype(np.float32))}", f"-DPASS_SPIN={int(has_spin)}"),
         )
         waveform = element.waveform
         carrier = waveform.carrier
@@ -523,7 +575,7 @@ def launch_exciter(element, sim, bunch):
     scale = element.am_r0**2 * complement / element.am_frequency / element.am_k_const if am else 0.
     kernel, sweep_table, carrier_table, kick_table = element._gpu_cache[key]
     kernel((blocks, ), (threads, ),
-           (p.px, p.py, p.z, p.dp, p.x, p.y, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end), sweep_table,
+           (*spin_args, p.px, p.py, p.z, p.dp, p.x, p.y, p.tag, p.lost_position, p.lost_turn, np.int32(start), np.int32(end), sweep_table,
             np.int32(len(waveform.times)), carrier_table, np.int32(len(waveform.carrier.times)), kick_table, np.int32(len(element.kick.times)),
             real(element.time_min - bunch.t0), real(element.time_max - bunch.t0), real(bunch.t0), real(bunch.t0 - waveform.trigger), real(base),
             real(frequency), np.int32(index), real(bunch.beta * const.c), np.int32(element.excitation_mode == "real_z"), real(waveform.period),
