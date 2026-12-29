@@ -59,6 +59,9 @@ commands there must supply distinct Order values. See :doc:`beam_beam`.
   ``Number of Real Particles / Number of Macro Particles`` ratios. Empty bunches
   inherit this fixed weight. RF harmonics remain
   independent of the bunch-grouping harmonic.
+* Spin configuration, supported particle species/anomaly, element and backend
+  compatibility, and SpinMonitor requirements when :doc:`spin_tracking` is enabled.
+  Solenoid fixed-field inputs must be mutually exclusive and require positive length.
 * Manual particle row shape and momentum domain. With injection window ``T`` and
   interval ``I``, the event count is :math:`M=\lceil T/I\rceil`; the first block has
   :math:`\lfloor N/M\rfloor + N\bmod M` particles. Manual coordinates replace

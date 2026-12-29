@@ -69,6 +69,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../injection.html">注入与粒子生成（Injection）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../element/index.html">元件（Element）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../spin_tracking.html">粒子自旋与极化追踪</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../twiss.html">Twiss 参数输运（Twiss）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../aperture.html">孔径（Aperture）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../reorganize.html">束团重分组（ReorganizeBunch）</a></li>
@@ -95,6 +96,7 @@
 <li class="toctree-l2"><a class="reference internal" href="statmonitor.html">统计监视器（StatMonitor）</a></li>
 <li class="toctree-l2"><a class="reference internal" href="distmonitor.html">分布监视器（DistMonitor）</a></li>
 <li class="toctree-l2"><a class="reference internal" href="particlemonitor.html">粒子监视器（ParticleMonitor）</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spinmonitor.html">极化监视器（SpinMonitor）</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phaseadvancemonitor.html">相移监视器（PhaseAdvanceMonitor）</a></li>
 <li class="toctree-l2"><a class="reference internal" href="slow_extraction_monitor.html">慢引出 spill 监视器</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#id2">空槽与粒子记录</a></li>
@@ -163,7 +165,11 @@
 <td><p>单粒子小数工作点</p></td>
 <td><p>完整分析窗口</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="slow_extraction_monitor.html"><span class="doc">慢引出 spill 监视器</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="spinmonitor.html"><span class="doc">极化监视器（SpinMonitor）</span></a></p></td>
+<td><p>束团极化率及指定粒子自旋矢量</p></td>
+<td><p>指定圈数间隔</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="slow_extraction_monitor.html"><span class="doc">慢引出 spill 监视器</span></a></p></td>
 <td><p>指定引出 source 的 spill</p></td>
 <td><p>圈数和/或物理时间分箱</p></td>
 </tr>
@@ -176,6 +182,7 @@
 <li class="toctree-l1"><a class="reference internal" href="statmonitor.html">统计监视器（StatMonitor）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="distmonitor.html">分布监视器（DistMonitor）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="particlemonitor.html">粒子监视器（ParticleMonitor）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spinmonitor.html">极化监视器（SpinMonitor）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="phaseadvancemonitor.html">相移监视器（PhaseAdvanceMonitor）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="slow_extraction_monitor.html">慢引出 spill 监视器</a></li>
 </ul>
@@ -186,7 +193,7 @@
 不生成该束团的输出文件。判断依据是已分配的粒子范围，而非存活粒子数量。
 为后续注入预留的记录仍然有效；粒子已经全部损失的束团也继续保留损失诊断和
 存活数量为零的统计记录。重分组后如果有粒子进入空槽，监视器会在下一次计划采样时
-记录该槽。ParticleMonitor 和 SlowExtractionMonitor 仍保存整个 beam 的轨迹或
+记录该槽。SpinMonitor 将采样的谐波槽汇集至每个监视器的 CSV 文件；无存活粒子时记录存活数为 0、自旋统计量为 NaN。ParticleMonitor 和 SlowExtractionMonitor 仍保存整个 beam 的轨迹或
 引出汇总，空槽不会增加文件。</p>
 <p>粒子注入后，其身份编号 <code class="docutils literal notranslate"><span class="pre">abs(tag)</span></code> 在损失和重分组过程中保持不变。
 损失标记为 <code class="docutils literal notranslate"><span class="pre">tag=-particle_id</span></code>，磁铁边缘场造成的损失也遵循这一规则，

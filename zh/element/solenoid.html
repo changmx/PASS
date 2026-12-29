@@ -81,16 +81,17 @@
 <li class="toctree-l2"><a class="reference internal" href="multipole.html">多极铁（Multipole）</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">螺线管（Solenoid）</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#id1">接口参数</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id2">使用示例</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id7">坐标约定</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id8">螺线管磁场与归一化强度</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id9">物理推导</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id12">为什么螺线管没有薄透镜模式</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id13">多极场叠加与 SKS 积分器</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id14">整体跟踪流程</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id15">色品效应</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id16">应用场景</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#id17">元件内部空间电荷</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id2">固定物理场与自旋追踪</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id3">使用示例</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id8">坐标约定</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id9">螺线管磁场与归一化强度</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id10">物理推导</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id13">为什么螺线管没有薄透镜模式</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id14">多极场叠加与 SKS 积分器</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id15">整体跟踪流程</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id16">色品效应</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id17">应用场景</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id18">元件内部空间电荷</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="electron_cooler.html">ElectronCooler（电子冷却）</a></li>
@@ -103,6 +104,7 @@
 <li class="toctree-l2"><a class="reference internal" href="index.html#zh-element-integration-precision">积分计算精度</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../spin_tracking.html">粒子自旋与极化追踪</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../twiss.html">Twiss 参数输运（Twiss）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../aperture.html">孔径（Aperture）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../reorganize.html">束团重分组（ReorganizeBunch）</a></li>
@@ -216,6 +218,20 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
 <td><p>螺线管归一化强度 <span class="math notranslate nohighlight">\(k_s = q_0 B_z / P_0\)</span> ，默认 0</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Bz</span> <span class="pre">(T)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span></code></p></td>
+<td><p>T</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>带符号的固定实验室轴向磁场。要求长度为正，KS 省略或为 0。</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bl</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BL</span> <span class="pre">(T*m)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span></code></p></td>
+<td><p>T m</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>带符号的固定轴向积分场；对均匀体场相当于 Bz = BL / L。不能同时给出 Bz 或非零 KS。</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">knl</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">KiL</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">list[float]</span></code></p></td>
@@ -268,15 +284,36 @@
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">knl</span></code> / <code class="docutils literal notranslate"><span class="pre">ksl</span></code> 为可选参数。与启用的场误差相加后全零时，每个螺线管切片使用精确本体映射；<code class="docutils literal notranslate"><span class="pre">num_slices</span></code> 生效，<code class="docutils literal notranslate"><span class="pre">integrator</span></code> 不参与计算</p></li>
 <li><p>名义多极分量与启用的场误差相加后非零时，启用 SKS 积分器， <code class="docutils literal notranslate"><span class="pre">num_slices</span></code> 和 <code class="docutils literal notranslate"><span class="pre">integrator</span></code> 生效</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ks</span> <span class="pre">=</span> <span class="pre">0</span></code> 且有长度时使用多极 DKD；名义与误差多极分量相加后全零时才退化为纯漂移</p></li>
+<li><p>有效归一化轴向场强为 0 且有长度时使用多极 DKD；名义与误差多极分量相加后全零时才退化为纯漂移</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">length</span> <span class="pre">=</span> <span class="pre">0</span></code> 时，仅横向多极分量和启用的场误差起作用；纵向主场无薄透镜映射</p></li>
 </ul>
 </div>
 </section>
 <section id="id2">
-<h2>使用示例<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<h2>固定物理场与自旋追踪<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<p>原有 <code class="docutils literal notranslate"><span class="pre">KS</span></code> 表示归一化场强。加速过程中若需保持实验室磁场不变，
+应使用 <code class="docutils literal notranslate"><span class="pre">Bz</span> <span class="pre">(T)</span></code> 或 <code class="docutils literal notranslate"><span class="pre">BL</span> <span class="pre">(T*m)</span></code>。程序根据各束团当前参考磁刚度，
+重新计算带符号的归一化场强 <span class="math notranslate nohighlight">\(k_s=q_0 B_z/P_0\)</span>。
+因此，参考动量变化时，固定 KS 与固定 Bz/BL 并不等价。
+使用物理场参数时要求元件长度为正的有限数值；BL 不表示轴向薄透镜。
+Bz 和 BL 不能同时给出，也不能与非零 KS 同时使用。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">PASS.para.schema.elements</span><span class="w"> </span><span class="kn">import</span> <span class="n">SolenoidItem</span>
+
+<span class="n">sol</span> <span class="o">=</span> <span class="n">SolenoidItem</span><span class="p">(</span><span class="n">s</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">bz</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">num_slices</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>GPU 后端使用固定物理场时，要求纯均匀轴向场且无安装误差，
+不支持多极场叠加、场误差和元件内部空间电荷；关闭自旋追踪时亦如此。</p>
+<p>启用 <a class="reference internal" href="../spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 后，均匀轴向体场采用解析自旋映射，
+硬边缘场自旋项采用一阶径向场积分近似。对理想轴上参考粒子，纵向自旋
+旋转角为 <span class="math notranslate nohighlight">\(-(1+G)k_s L\)</span> 。离轴粒子的动量和自旋沿原有有限长度
+螺线管映射演化。该场模型不能代替实测边缘场，也不能保证实际自旋旋转装置
+具有可接受的轨道光学性能。GPU 螺线管自旋追踪仅支持上述纯均匀轴向场模型。</p>
+</section>
 <section id="id3">
-<h3>纯螺线管（精确映射）<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
+<h2>使用示例<a class="headerlink" href="#id3" title="Link to this heading"></a></h2>
+<section id="id4">
+<h3>纯螺线管（精确映射）<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"SOL1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"S (m)"</span><span class="p">:</span><span class="w"> </span><span class="mf">10.0</span><span class="p">,</span>
@@ -290,8 +327,8 @@
 </div>
 <p>长度 1.0 m，归一化强度 <span class="math notranslate nohighlight">\(k_s = 2.0\)</span> 。使用单段精确螺线管映射，无分裂截断误差，但仍有浮点舍入误差。</p>
 </section>
-<section id="id4">
-<h3>弱螺线管<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
+<section id="id5">
+<h3>弱螺线管<a class="headerlink" href="#id5" title="Link to this heading"></a></h3>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"SOL2"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"S (m)"</span><span class="p">:</span><span class="w"> </span><span class="mf">20.0</span><span class="p">,</span>
@@ -305,8 +342,8 @@
 </div>
 <p>弱场螺线管， Larmor 旋转角较小。</p>
 </section>
-<section id="id5">
-<h3>反向磁场螺线管<a class="headerlink" href="#id5" title="Link to this heading"></a></h3>
+<section id="id6">
+<h3>反向磁场螺线管<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"SOL3"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"S (m)"</span><span class="p">:</span><span class="w"> </span><span class="mf">30.0</span><span class="p">,</span>
@@ -339,8 +376,8 @@
 </div>
 <p>螺线管（ <span class="math notranslate nohighlight">\(k_s = 2.0\)</span> ）叠加四极分量（ <span class="math notranslate nohighlight">\(K_{1L} = 0.1\)</span> ），4 个切片，4 阶辛积分器。 <code class="docutils literal notranslate"><span class="pre">KiL</span></code> 数组第 0 项为 <span class="math notranslate nohighlight">\(K_{0L}\)</span> （偶极），第 1 项为 <span class="math notranslate nohighlight">\(K_{1L}\)</span> （四极）。</p>
 </section>
-<section id="id6">
-<h3>零场退化（纯漂移）<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
+<section id="id7">
+<h3>零场退化（纯漂移）<a class="headerlink" href="#id7" title="Link to this heading"></a></h3>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"SOL5"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"S (m)"</span><span class="p">:</span><span class="w"> </span><span class="mf">50.0</span><span class="p">,</span>
@@ -355,8 +392,8 @@
 <p><span class="math notranslate nohighlight">\(k_s = 0\)</span> 时退化为纯漂移。</p>
 </section>
 </section>
-<section id="id7">
-<h2>坐标约定<a class="headerlink" href="#id7" title="Link to this heading"></a></h2>
+<section id="id8">
+<h2>坐标约定<a class="headerlink" href="#id8" title="Link to this heading"></a></h2>
 <p>采用 <a class="reference internal" href="../injection.html#zh-longitudinal-reference"><span class="std std-ref">纵向坐标与参考到达时间</span></a> 的连续纵向坐标。
 <span class="math notranslate nohighlight">\(T_b\)</span> 是理想参考粒子在当前位置的实际通过时刻，不是束团质心时刻；
 局部映射中的 <span class="math notranslate nohighlight">\(\beta_0\)</span> 和 <span class="math notranslate nohighlight">\(P_0\)</span> 表示当前束团参考量。
@@ -403,8 +440,8 @@
 </table>
 <p>其中 <span class="math notranslate nohighlight">\(P_0\)</span> 为参考粒子动量， <span class="math notranslate nohighlight">\(\beta_0 = v_0 / c\)</span> 为参考粒子归一化速度。</p>
 </section>
-<section id="id8">
-<h2>螺线管磁场与归一化强度<a class="headerlink" href="#id8" title="Link to this heading"></a></h2>
+<section id="id9">
+<h2>螺线管磁场与归一化强度<a class="headerlink" href="#id9" title="Link to this heading"></a></h2>
 <p>螺线管产生沿束流方向（ <span class="math notranslate nohighlight">\(s\)</span> 轴）的均匀磁场：</p>
 <div class="math notranslate nohighlight">
 \[\vec{B} = (0, \, 0, \, B_z)\]</div>
@@ -420,10 +457,10 @@
 \[\theta = \frac{\text{sk} \cdot L}{p_z} = \frac{k_s L}{2 p_z}\]</div>
 <p>其中 <span class="math notranslate nohighlight">\(p_z\)</span> 为粒子的归一化纵向动量分量（逐粒子不同，见下文）， <span class="math notranslate nohighlight">\(L\)</span> 为螺线管长度。</p>
 </section>
-<section id="id9">
-<h2>物理推导<a class="headerlink" href="#id9" title="Link to this heading"></a></h2>
 <section id="id10">
-<h3>哈密顿量<a class="headerlink" href="#id10" title="Link to this heading"></a></h3>
+<h2>物理推导<a class="headerlink" href="#id10" title="Link to this heading"></a></h2>
+<section id="id11">
+<h3>哈密顿量<a class="headerlink" href="#id11" title="Link to this heading"></a></h3>
 <p>在直线坐标系中，螺线管的哈密顿量为：</p>
 <div class="math notranslate nohighlight">
 \[H_{\text{sol}} = \frac{p_\tau}{\beta_0} - \sqrt{(1+\delta)^2 - p_x^2 - p_y^2} + \frac{k_s^2}{8}(x^2 + y^2) - \frac{k_s}{2}(x p_y - y p_x)\]</div>
@@ -467,8 +504,8 @@
 \[p_z = \sqrt{(1+\delta)^2 - p_{k1}^2 - p_{k2}^2}\]</div>
 <p>在整个螺线管内逐粒子恒定。这使得螺线管映射可以 <strong>精确求解</strong> ，无需近似。</p>
 </section>
-<section id="id11">
-<h3>精确螺线管映射<a class="headerlink" href="#id11" title="Link to this heading"></a></h3>
+<section id="id12">
+<h3>精确螺线管映射<a class="headerlink" href="#id12" title="Link to this heading"></a></h3>
 <p>给定螺线管长度 <span class="math notranslate nohighlight">\(L\)</span> ， Larmor 旋转角：</p>
 <div class="math notranslate nohighlight">
 \[\theta = \frac{\text{sk} \cdot L}{p_z}\]</div>
@@ -506,8 +543,8 @@
 </div>
 </section>
 </section>
-<section id="id12">
-<h2>为什么螺线管没有薄透镜模式<a class="headerlink" href="#id12" title="Link to this heading"></a></h2>
+<section id="id13">
+<h2>为什么螺线管没有薄透镜模式<a class="headerlink" href="#id13" title="Link to this heading"></a></h2>
 <p>四极铁的薄透镜极限（ <span class="math notranslate nohighlight">\(L \to 0\)</span> ， <span class="math notranslate nohighlight">\(k_1 \to \infty\)</span> ， <span class="math notranslate nohighlight">\(k_1 L = \text{const}\)</span> ）给出有限的动量动量更新 <span class="math notranslate nohighlight">\(\Delta p_x = -k_{1L} \cdot x\)</span> ，物理上自洽。</p>
 <p>螺线管的薄透镜极限（ <span class="math notranslate nohighlight">\(L \to 0\)</span> ， <span class="math notranslate nohighlight">\(k_s \to \infty\)</span> ， <span class="math notranslate nohighlight">\(k_s L = \text{const}\)</span> ）存在根本困难：</p>
 <ul class="simple">
@@ -517,8 +554,8 @@
 <p>位置和动量的缩放行为不对称：旋转角有限但聚焦力发散，薄透镜极限不存在。</p>
 <p>因此 PASS 不提供纵向主场的薄透镜映射。<span class="math notranslate nohighlight">\(L=0\)</span> 时 <code class="docutils literal notranslate"><span class="pre">KS</span></code> 无效应，但名义横向多极分量及启用的场误差仍执行积分薄动量更新。</p>
 </section>
-<section id="id13">
-<h2>多极场叠加与 SKS 积分器<a class="headerlink" href="#id13" title="Link to this heading"></a></h2>
+<section id="id14">
+<h2>多极场叠加与 SKS 积分器<a class="headerlink" href="#id14" title="Link to this heading"></a></h2>
 <p>当螺线管内部叠加横向多极场分量（ <span class="math notranslate nohighlight">\(k_{nl}\)</span> / <span class="math notranslate nohighlight">\(k_{sl}\)</span> ）时，总哈密顿量为：</p>
 <div class="math notranslate nohighlight">
 \[H = H_{\text{sol}} + H_{\text{mult}}\]</div>
@@ -582,8 +619,8 @@
 <p>每个切片误差为 <span class="math notranslate nohighlight">\(O(\Delta s^5)\)</span> ，全局误差为 <span class="math notranslate nohighlight">\(O(\Delta s^4)\)</span> 。</p>
 </section>
 </section>
-<section id="id14">
-<h2>整体跟踪流程<a class="headerlink" href="#id14" title="Link to this heading"></a></h2>
+<section id="id15">
+<h2>整体跟踪流程<a class="headerlink" href="#id15" title="Link to this heading"></a></h2>
 <p>根据是否有多极场叠加，螺线管有两种跟踪路径：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>====== 厚透镜 (length &gt; 0) ======
 
@@ -609,8 +646,8 @@
 <div class="math notranslate nohighlight">
 \[\mathcal{M} = \left[\mathcal{M}_{\text{SKS}}(\Delta s)\right]^N\]</div>
 </section>
-<section id="id15">
-<h2>色品效应<a class="headerlink" href="#id15" title="Link to this heading"></a></h2>
+<section id="id16">
+<h2>色品效应<a class="headerlink" href="#id16" title="Link to this heading"></a></h2>
 <p>螺线管的色品效应通过逐粒子 <span class="math notranslate nohighlight">\(p_z\)</span> 表达式自然引入。</p>
 <p>在 Larmor 框架中， <span class="math notranslate nohighlight">\(p_z\)</span> 依赖 <span class="math notranslate nohighlight">\(\delta\)</span> 和 Larmor 动量 <span class="math notranslate nohighlight">\(p_{k1}, p_{k2}\)</span> ：</p>
 <div class="math notranslate nohighlight">
@@ -619,8 +656,8 @@
 <p>绝对正、斜多极场误差与静态 DX/DY/DPSI 准直误差使用公共 <a class="reference internal" href="error.html#zh-error"><span class="std std-ref">元件误差</span></a> 接口。
 准直只移动磁场，孔径和 SC 边界保持在设计坐标系。</p>
 </section>
-<section id="id16">
-<h2>应用场景<a class="headerlink" href="#id16" title="Link to this heading"></a></h2>
+<section id="id17">
+<h2>应用场景<a class="headerlink" href="#id17" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p><strong>低能束流传输线</strong> ：低能段 <span class="math notranslate nohighlight">\(\beta\gamma\)</span> 较小，螺线管聚焦效率高于四极铁，常用于注入器和低能传输线</p></li>
 <li><p><strong>电子冷却器</strong> ：螺线管约束电子束与离子束共线运动，用于冷却横向发射度</p></li>
@@ -629,8 +666,8 @@
 <li><p><strong>旋转对称束流</strong> ：螺线管的 Larmor 旋转可用于消除 <span class="math notranslate nohighlight">\(x\)</span> - <span class="math notranslate nohighlight">\(y\)</span> 耦合或产生特定旋转对称的束流分布</p></li>
 </ul>
 </section>
-<section id="id17">
-<h2>元件内部空间电荷<a class="headerlink" href="#id17" title="Link to this heading"></a></h2>
+<section id="id18">
+<h2>元件内部空间电荷<a class="headerlink" href="#id18" title="Link to this heading"></a></h2>
 <p>正长度元件可设置 <code class="docutils literal notranslate"><span class="pre">space_charge</span></code> （JSON <code class="docutils literal notranslate"><span class="pre">Space</span> <span class="pre">charge</span></code>）为
 <code class="docutils literal notranslate"><span class="pre">ElementSpaceCharge</span></code> 对象。<code class="docutils literal notranslate"><span class="pre">Num</span> <span class="pre">slices</span></code> 控制外场传输，
 <code class="docutils literal notranslate"><span class="pre">Space</span> <span class="pre">charge.Num</span> <span class="pre">kicks</span></code> 控制 SC 积分。调度规则、共享资源、

@@ -417,6 +417,11 @@ MainConfig（全局参数）
      - ``str``
      - ``'float64'``
      - 六维粒子坐标存储精度：float32 或 float64。
+   * - ``spin_tracking``
+     - ``Spin tracking``
+     - ``SpinTrackingConfig | None``
+     - ``None``
+     - 可选的粒子级自旋模型，默认关闭；参见 :doc:`spin_tracking`。
    * - ``num_gpu``
      - ``Number of GPU devices``
      - ``int``

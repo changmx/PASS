@@ -81,6 +81,7 @@
 <li class="toctree-l2"><a class="reference internal" href="multipole.html">Multipole</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Solenoid</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#interface-parameters">Interface Parameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#fixed-physical-field-and-spin-tracking">Fixed physical field and spin tracking</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#usage-examples">Usage Examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#coordinate-convention">Coordinate Convention</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#solenoid-field-and-normalized-strength">Solenoid Field and Normalized Strength</a></li>
@@ -103,6 +104,7 @@
 <li class="toctree-l2"><a class="reference internal" href="index.html#integration-precision">Integration precision</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../spin_tracking.html">Particle spin tracking</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../twiss.html">Twiss Transport (Twiss)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../aperture.html">Aperture</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../reorganize.html">Bunch Regrouping (ReorganizeBunch)</a></li>
@@ -217,6 +219,20 @@ The key in <code class="docutils literal notranslate"><span class="pre">Sequence
 <td><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code></p></td>
 <td><p>Solenoid normalized strength <span class="math notranslate nohighlight">\(k_s = q_0 B_z / P_0\)</span>, default 0</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Bz</span> <span class="pre">(T)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span></code></p></td>
+<td><p>T</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>Signed fixed laboratory axial field. Requires positive length and zero or omitted KS.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bl</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BL</span> <span class="pre">(T*m)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span></code></p></td>
+<td><p>T m</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>Signed fixed axial field integral, equivalent to Bz = BL / L for a uniform body. Mutually exclusive with Bz and nonzero KS.</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">knl</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">KiL</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">list[float]</span></code></p></td>
@@ -269,10 +285,38 @@ The key in <code class="docutils literal notranslate"><span class="pre">Sequence
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">knl</span></code> / <code class="docutils literal notranslate"><span class="pre">ksl</span></code> are optional parameters. When their sums with enabled field errors are all zero, each solenoid slice uses the exact body map; <code class="docutils literal notranslate"><span class="pre">num_slices</span></code> applies and <code class="docutils literal notranslate"><span class="pre">integrator</span></code> is unused</p></li>
 <li><p>When nominal multipoles plus enabled field errors are nonzero, the SKS integrator is enabled, and <code class="docutils literal notranslate"><span class="pre">num_slices</span></code> and <code class="docutils literal notranslate"><span class="pre">integrator</span></code> take effect</p></li>
-<li><p>When <code class="docutils literal notranslate"><span class="pre">ks</span> <span class="pre">=</span> <span class="pre">0</span></code> and the element has length, it uses multipole DKD; it is a pure drift only if nominal plus error multipoles are zero</p></li>
+<li><p>When the effective normalized axial field is zero and the element has length, it uses multipole DKD; it is a pure drift only if nominal plus error multipoles are zero</p></li>
 <li><p>When <code class="docutils literal notranslate"><span class="pre">length</span> <span class="pre">=</span> <span class="pre">0</span></code>, only transverse multipoles and enabled field errors act; the axial field has no thin lens map</p></li>
 </ul>
 </div>
+</section>
+<section id="fixed-physical-field-and-spin-tracking">
+<h2>Fixed physical field and spin tracking<a class="headerlink" href="#fixed-physical-field-and-spin-tracking" title="Link to this heading"></a></h2>
+<p>The original <code class="docutils literal notranslate"><span class="pre">KS</span></code> input represents a normalized strength. To hold the
+laboratory field constant as the reference momentum changes, supply either
+<code class="docutils literal notranslate"><span class="pre">Bz</span> <span class="pre">(T)</span></code> or <code class="docutils literal notranslate"><span class="pre">BL</span> <span class="pre">(T*m)</span></code> instead. The code recalculates the signed
+normalization <span class="math notranslate nohighlight">\(k_s=q_0 B_z/P_0\)</span> for each bunch from its current
+reference rigidity. Fixed KS and fixed Bz/BL therefore give different behavior
+during acceleration. A physical-field input requires a positive finite
+length; no axial thin-lens model is implied by BL. Do not supply both Bz and
+BL, or combine either with a nonzero KS.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">PASS.para.schema.elements</span><span class="w"> </span><span class="kn">import</span> <span class="n">SolenoidItem</span>
+
+<span class="n">sol</span> <span class="o">=</span> <span class="n">SolenoidItem</span><span class="p">(</span><span class="n">s</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">bz</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">num_slices</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>GPU tracking with a fixed physical field requires a pure aligned solenoid,
+without multipole overlays, field errors, misalignment or internal space
+charge. This also applies when spin tracking is disabled.</p>
+<p>When <a class="reference internal" href="../spin_tracking.html"><span class="doc">Particle spin tracking</span></a> is enabled, the uniform axial body has an
+analytic spin map; the hard-edge spin fringe term uses a first-order
+radial-field integral. For an ideal on-axis reference particle the
+longitudinal spin rotation is <span class="math notranslate nohighlight">\(-(1+G)k_s L\)</span>.
+For an off-axis particle the momentum and spin evolve along the native
+finite solenoid map. The field model is not a substitute for a measured
+fringe field, nor does it guarantee acceptable optics for a physical spin
+rotator. On GPU, spin tracking is restricted to the pure aligned solenoid
+model described above.</p>
 </section>
 <section id="usage-examples">
 <h2>Usage Examples<a class="headerlink" href="#usage-examples" title="Link to this heading"></a></h2>

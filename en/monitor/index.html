@@ -69,6 +69,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../injection.html">Injection / Particle Generation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../element/index.html">Element</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../spin_tracking.html">Particle spin tracking</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../twiss.html">Twiss Transport (Twiss)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../aperture.html">Aperture</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../reorganize.html">Bunch Regrouping (ReorganizeBunch)</a></li>
@@ -95,6 +96,7 @@
 <li class="toctree-l2"><a class="reference internal" href="statmonitor.html">StatMonitor</a></li>
 <li class="toctree-l2"><a class="reference internal" href="distmonitor.html">DistMonitor</a></li>
 <li class="toctree-l2"><a class="reference internal" href="particlemonitor.html">ParticleMonitor</a></li>
+<li class="toctree-l2"><a class="reference internal" href="spinmonitor.html">Spin monitor (SpinMonitor)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phaseadvancemonitor.html">PhaseAdvanceMonitor</a></li>
 <li class="toctree-l2"><a class="reference internal" href="slow_extraction_monitor.html">Slow-extraction spill monitor</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#empty-slots-and-particle-records">Empty slots and particle records</a></li>
@@ -163,7 +165,11 @@
 <td><p>Single-particle fractional tunes</p></td>
 <td><p>Completed analysis windows</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="slow_extraction_monitor.html"><span class="doc">Slow-extraction spill monitor</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="spinmonitor.html"><span class="doc">Spin monitor (SpinMonitor)</span></a></p></td>
+<td><p>Bunch polarization and selected particle spin vectors</p></td>
+<td><p>Configured turn interval</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="slow_extraction_monitor.html"><span class="doc">Slow-extraction spill monitor</span></a></p></td>
 <td><p>Spill from named extraction events</p></td>
 <td><p>Turn and/or physical-time bins</p></td>
 </tr>
@@ -176,6 +182,7 @@
 <li class="toctree-l1"><a class="reference internal" href="statmonitor.html">StatMonitor</a></li>
 <li class="toctree-l1"><a class="reference internal" href="distmonitor.html">DistMonitor</a></li>
 <li class="toctree-l1"><a class="reference internal" href="particlemonitor.html">ParticleMonitor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spinmonitor.html">Spin monitor (SpinMonitor)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="phaseadvancemonitor.html">PhaseAdvanceMonitor</a></li>
 <li class="toctree-l1"><a class="reference internal" href="slow_extraction_monitor.html">Slow-extraction spill monitor</a></li>
 </ul>
@@ -188,7 +195,7 @@ This decision uses the allocated particle range, not the number of live particle
 Reserved records for later injection remain active; a bunch whose particles
 have all been lost also keeps its loss diagnostics and zero-survival statistics.
 If regrouping later fills an empty slot, monitors include it at their next
-scheduled sample. ParticleMonitor and SlowExtractionMonitor keep their
+scheduled sample. SpinMonitor combines the sampled harmonic slots into one CSV file per monitor, with zero live count and NaN spin statistics when no particles survive. ParticleMonitor and SlowExtractionMonitor keep their
 beam-wide trajectory and extraction summaries; empty slots do not add files.</p>
 <p>Once injected, a particle retains its identity <code class="docutils literal notranslate"><span class="pre">abs(tag)</span></code> through loss and
 regrouping. Loss uses <code class="docutils literal notranslate"><span class="pre">tag=-particle_id</span></code>, including at magnet fringes, so

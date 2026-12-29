@@ -103,6 +103,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="injection.html">注入与粒子生成（Injection）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="element/index.html">元件（Element）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spin_tracking.html">粒子自旋与极化追踪</a></li>
 <li class="toctree-l1"><a class="reference internal" href="twiss.html">Twiss 参数输运（Twiss）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="aperture.html">孔径（Aperture）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reorganize.html">束团重分组（ReorganizeBunch）</a></li>
@@ -541,43 +542,49 @@ Python API 显式设置 <code class="docutils literal notranslate"><span class="
 <td><p><code class="docutils literal notranslate"><span class="pre">'float64'</span></code></p></td>
 <td><p>六维粒子坐标存储精度：float32 或 float64。</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">num_gpu</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">spin_tracking</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Spin</span> <span class="pre">tracking</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SpinTrackingConfig</span> <span class="pre">|</span> <span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>可选的粒子级自旋模型，默认关闭；参见 <a class="reference internal" href="spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a>。</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">num_gpu</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Number</span> <span class="pre">of</span> <span class="pre">GPU</span> <span class="pre">devices</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
 <td><p>使用的 GPU 数量。</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gpu_id</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gpu_id</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Device</span> <span class="pre">Id</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">list[int]</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[0]</span></code></p></td>
 <td><p>GPU 设备编号列表。</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_dir</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_dir</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Output</span> <span class="pre">directory</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">'./output'</span></code></p></td>
 <td><p>输出根目录；相对路径以输入 JSON 所在目录为基准。缺省或 <code class="docutils literal notranslate"><span class="pre">default``（不区分大小写）时使用第一份</span> <span class="pre">JSON</span> <span class="pre">旁的</span> <span class="pre">``output</span></code>。</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">task_name</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">task_name</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Task</span> <span class="pre">name</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">'default'</span></code></p></td>
 <td><p>任务名称，用作 <code class="docutils literal notranslate"><span class="pre">output_dir</span></code> 内的单个运行文件夹名称。省略、null、留空或 <code class="docutils literal notranslate"><span class="pre">default</span></code> 时使用单层 <code class="docutils literal notranslate"><span class="pre">YYYY_MM_DD_HH_MM</span></code> 布局，并规范化为空字符串；default 去除首尾空白后不区分大小写。自动或自定义名称重名时均追加 <code class="docutils literal notranslate"><span class="pre">_1</span></code>、<code class="docutils literal notranslate"><span class="pre">_2</span></code> 等后缀，内部子目录和结果文件命名规则不变。</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">is_plot</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">is_plot</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Is</span> <span class="pre">plot</span> <span class="pre">figure</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">bool</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 <td><p>跟踪正常结束后从已保存结果生成 <a class="reference internal" href="monitor/plotting.html"><span class="doc">监视器图片</span></a>；默认保存在本次运行的 <code class="docutils literal notranslate"><span class="pre">plot/</span></code> 目录。</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">timing</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">timing</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Timing</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TimingConfig</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TimingConfig()</span></code></p></td>
 <td><p>计时配置；默认 mode=command、log_interval=10、warmup_turns=1、include_io=True。</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">is_beambeam</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">is_beambeam</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Is</span> <span class="pre">beam-beam</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">bool</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>

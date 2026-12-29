@@ -75,6 +75,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="injection.html">注入与粒子生成（Injection）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="element/index.html">元件（Element）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spin_tracking.html">粒子自旋与极化追踪</a></li>
 <li class="toctree-l1"><a class="reference internal" href="twiss.html">Twiss 参数输运（Twiss）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="aperture.html">孔径（Aperture）</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reorganize.html">束团重分组（ReorganizeBunch）</a></li>
@@ -169,6 +170,8 @@ WakeField 求解组、分量字段。自动设计轨迹必须保持物理上有�
 正的动能、粒子数量、发射度、Twiss 参数、分布类型和动量/动能偏移互斥关系。
 同一束流的非空束团必须具有相同的“真实粒子数 / 宏粒子数”，空束团继承此固定权重。
 RF 谐波仍独立于 束团分组数，不要求相等或整数倍。</p></li>
+<li><p>启用 <a class="reference internal" href="spin_tracking.html"><span class="doc">粒子自旋与极化追踪</span></a> 时检查自旋配置、粒子种类与反常磁矩、元件及后端
+兼容性和 SpinMonitor 要求；螺线管固定物理场输入必须互斥且元件长度为正。</p></li>
 <li><p>手动粒子的行形状和动量定义域。注入窗口为 <code class="docutils literal notranslate"><span class="pre">T</span></code>、间隔为 <code class="docutils literal notranslate"><span class="pre">I</span></code> 时，
 注入次数为 <span class="math notranslate nohighlight">\(M=\lceil T/I\rceil\)</span>，首次注入数量为
 <span class="math notranslate nohighlight">\(\lfloor N/M\rfloor + N\bmod M\)</span>。手动坐标替换首次注入块内的粒子。

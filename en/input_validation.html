@@ -75,6 +75,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="injection.html">Injection / Particle Generation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="element/index.html">Element</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spin_tracking.html">Particle spin tracking</a></li>
 <li class="toctree-l1"><a class="reference internal" href="twiss.html">Twiss Transport (Twiss)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="aperture.html">Aperture</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reorganize.html">Bunch Regrouping (ReorganizeBunch)</a></li>
@@ -181,6 +182,9 @@ momentum/energy offsets. All nonempty bunches in one beam must have equal
 <code class="docutils literal notranslate"><span class="pre">Number</span> <span class="pre">of</span> <span class="pre">Real</span> <span class="pre">Particles</span> <span class="pre">/</span> <span class="pre">Number</span> <span class="pre">of</span> <span class="pre">Macro</span> <span class="pre">Particles</span></code> ratios. Empty bunches
 inherit this fixed weight. RF harmonics remain
 independent of the bunch-grouping harmonic.</p></li>
+<li><p>Spin configuration, supported particle species/anomaly, element and backend
+compatibility, and SpinMonitor requirements when <a class="reference internal" href="spin_tracking.html"><span class="doc">Particle spin tracking</span></a> is enabled.
+Solenoid fixed-field inputs must be mutually exclusive and require positive length.</p></li>
 <li><p>Manual particle row shape and momentum domain. With injection window <code class="docutils literal notranslate"><span class="pre">T</span></code> and
 interval <code class="docutils literal notranslate"><span class="pre">I</span></code>, the event count is <span class="math notranslate nohighlight">\(M=\lceil T/I\rceil\)</span>; the first block has
 <span class="math notranslate nohighlight">\(\lfloor N/M\rfloor + N\bmod M\)</span> particles. Manual coordinates replace

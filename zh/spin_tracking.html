@@ -1,0 +1,331 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="zh-CN" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>粒子自旋与极化追踪 &mdash; PASS 0.6.3 使用手册</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=70d277dc" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=b8503983"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="索引" href="../genindex.html" />
+    <link rel="search" title="搜索" href="../search.html" />
+    <link rel="next" title="Twiss 参数输运（Twiss）" href="twiss.html" />
+    <link rel="prev" title="射频腔（RFCavity）" href="element/rfcavity.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+  
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            PASS
+              <img src="../_static/logo.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="搜索文档" aria-label="搜索文档" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+  <div class="pass-language-switch">
+    <span>PASS 0.6.3</span>
+    
+      
+      
+    
+    <a href="#" lang="zh-CN" aria-current="page">中文</a>
+    <a href="../en/spin_tracking.html" lang="en">English</a>
+  </div>
+
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="导航菜单">
+  
+    <p class="caption" role="heading"><span class="caption-text">入门与操作</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="input_generation.html">输入文件生成（命令行模式）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="input_validation.html">JSON 输入文件检测</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gui.html">图形界面</a></li>
+<li class="toctree-l1"><a class="reference internal" href="project_files.html">可编辑项目</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gui_tools.html">GUI 工具</a></li>
+</ul>
+
+<p class="caption" role="heading"><span class="caption-text">束流与传输</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="injection.html">注入与粒子生成（Injection）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="element/index.html">元件（Element）</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">粒子自旋与极化追踪</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#id2">配置参数</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id3">物理模型</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id4">配置示例</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id5">适用范围与验证</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="twiss.html">Twiss 参数输运（Twiss）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="aperture.html">孔径（Aperture）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reorganize.html">束团重分组（ReorganizeBunch）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="slow_extraction.html">慢引出（SlowExtraction）</a></li>
+</ul>
+
+<p class="caption" role="heading"><span class="caption-text">集体效应</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="slicer.html">纵向切片（Slicer）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="space_charge.html">空间电荷效应（SpaceCharge）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="field_solver.html">横向场求解器</a></li>
+<li class="toctree-l1"><a class="reference internal" href="wake_field.html">尾场（WakeField）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="transverse_feedback.html">逐束团横向反馈</a></li>
+<li class="toctree-l1"><a class="reference internal" href="electron_cloud.html">电子云（ElectronCloud）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ibs.html">束内散射（IBS）</a></li>
+<li class="toctree-l1"><a class="reference internal" href="beam_beam.html">束束相互作用（BeamBeam）</a></li>
+</ul>
+
+<p class="caption" role="heading"><span class="caption-text">诊断与输出</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="monitor/index.html">监视器与输出</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spectral_analysis.html">频谱分析与频率图</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dynamic_aperture.html">动力学孔径扫描</a></li>
+</ul>
+
+  
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="移动版导航菜单" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">PASS</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="页面导航">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">PASS 使用手册</a></li>
+      <li class="breadcrumb-item active">粒子自旋与极化追踪</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="id1">
+<h1>粒子自旋与极化追踪<a class="headerlink" href="#id1" title="Link to this heading"></a></h1>
+<p>PASS 可在六维粒子坐标之外，为每个宏粒子追踪一个三分量极化矢量。
+自旋更新与原有轨道跟踪使用同一元件及积分切片顺序。目前采用被动自旋模型，
+自旋不反作用于洛伦兹力决定的粒子轨道。该功能默认关闭，已有输入文件的
+轨道跟踪方式保持不变。</p>
+<section id="id2">
+<h2>配置参数<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<p>在 Python 中使用 <code class="docutils literal notranslate"><span class="pre">MainConfig.spin_tracking</span></code> 的
+<code class="docutils literal notranslate"><span class="pre">PASS.para.schema.spin.SpinTrackingConfig</span></code> 配置对象，或在现有 JSON 输入的
+顶层加入以下字段：</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"Spin tracking"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"Enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"Initial spin"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"Anomaly G"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"Edge model"</span><span class="p">:</span><span class="w"> </span><span class="s2">"hard-edge"</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 23.0%" />
+<col style="width: 15.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Python 字段</p></th>
+<th class="head"><p>JSON 键</p></th>
+<th class="head"><p>默认值</p></th>
+<th class="head"><p>说明</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">enabled</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Enabled</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>启用粒子级自旋追踪。</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">initial_spin</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Initial</span> <span class="pre">spin</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1,</span> <span class="pre">0]</span></code></p></td>
+<td><p>局部 (x, y, s) 坐标系下的有限极化矢量，模长不得大于 1。</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">anomaly_g</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Anomaly</span> <span class="pre">G</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+<td><p>反常磁矩参数 G = (g - 2)/2；null 时根据已支持的粒子种类和电荷态选取内置值。</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">edge_model</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Edge</span> <span class="pre">model</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;hard-edge&quot;</span></code></p></td>
+<td><p>包含已实现的一阶自旋边缘场项；<code class="docutils literal notranslate"><span class="pre">&quot;body-only&quot;</span></code> 仅用于模型对比。</p></td>
+</tr>
+</tbody>
+</table>
+<p>自旋矢量 <code class="docutils literal notranslate"><span class="pre">[Sx,</span> <span class="pre">Sy,</span> <span class="pre">Ss]</span></code> 采用局部右手参考坐标系，x 为水平方向，y 为
+竖直方向，s 沿设计轨道。每次注入时，新注入粒子均赋予配置的初始极化矢量；
+原有六维粒子分布输入格式不变。初始模长小于 1 表示部分矢量极化。</p>
+<p>粒子种类及带符号电荷由 <a class="reference internal" href="injection.html"><span class="doc">注入与粒子生成（Injection）</span></a> 中的参数确定。内置反常磁矩覆盖质子、
+反质子、氘核、全剥离氦-3 离子、电子及正电子；其他电荷态需要给出有限且
+与实际粒子相符的 <code class="docutils literal notranslate"><span class="pre">Anomaly</span> <span class="pre">G</span></code>。自旋为 1 的粒子目前只计算矢量极化，不含
+张量极化。六维轨道坐标使用 <code class="docutils literal notranslate"><span class="pre">float32</span></code> 时，自旋分量仍采用双精度。</p>
+</section>
+<section id="id3">
+<h2>物理模型<a class="headerlink" href="#id3" title="Link to this heading"></a></h2>
+<p>静止系极化矢量在实验室空间坐标轴上的变化满足 Thomas–BMT 方程：</p>
+<div class="math notranslate nohighlight">
+\[\frac{d\mathbf S}{dt}=\boldsymbol\Omega\times\mathbf S,\qquad
+\boldsymbol\Omega=-\frac{q}{m}\left[
+\left(G+\frac{1}{\gamma}\right)\mathbf B
+-\frac{G\gamma}{\gamma+1}(\boldsymbol\beta\cdot\mathbf B)\boldsymbol\beta
+-\left(G+\frac{1}{\gamma+1}\right)
+     \boldsymbol\beta\times\frac{\mathbf E}{c}\right].\]</div>
+<p>其中 q 为带符号的粒子电荷，m 为静质量，
+<span class="math notranslate nohighlight">\(\boldsymbol\beta=\mathbf v/c\)</span>，<span class="math notranslate nohighlight">\(\gamma\)</span> 为该粒子相对论因子。
+程序在相应轨道积分子步利用粒子的能量和动量进行自旋更新，采用有限旋转
+保持自旋模长，计算误差受浮点精度限制。在弯转元件中，局部参考坐标轴的
+几何转动与磁场引起的自旋进动分别处理。</p>
+<p>主要元件模型及适用条件：</p>
+<ul class="simple">
+<li><p>对理想扇形偏转磁铁轴上参考粒子，按 PASS 的弯转角符号约定，
+自旋在局部参考系绕 y 轴旋转 <span class="math notranslate nohighlight">\(-G\gamma\theta\)</span> ，其中
+<span class="math notranslate nohighlight">\(\theta\)</span> 为带符号弯转角。正常/斜多极场以及已实现的硬边缘场
+自旋项均在相应的原有轨道积分步骤计算。</p></li>
+<li><p>均匀螺线管体场采用解析自旋映射。对理想轴上粒子，绕 s 轴旋转角为
+<span class="math notranslate nohighlight">\(-(1+G)k_s L\)</span> 。固定物理场、归一化场强及边缘场近似见
+<a class="reference internal" href="element/solenoid.html"><span class="doc">螺线管（Solenoid）</span></a>。</p></li>
+<li><p>射频腔自旋更新基于原有射频映射给出的粒子到达时间和动量、能量变化，
+积分理想纵向电场引起的自旋转动，不计算腔内完整三维场。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">body-only</span></code> 省略自旋边缘场项，不改变原有粒子轨道映射及局部
+参考坐标的几何转动。此选项用于定量分析模型差异，不代表实际磁铁的改造。</p></li>
+</ul>
+</section>
+<section id="id4">
+<h2>配置示例<a class="headerlink" href="#id4" title="Link to this heading"></a></h2>
+<p>将下面的 Python 程序保存为 <code class="docutils literal notranslate"><span class="pre">spin_example.py</span></code>。示例包含长度为 2 m 的
+束线、400 MeV 质子束、一个偏转磁铁、一个四极铁及一个有限长度螺线管，
+无需外部光学或粒子分布文件。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">PASS.para.api</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">MainConfig</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">SpinMonitorItem</span><span class="p">,</span> <span class="n">SpinTrackingConfig</span><span class="p">,</span> <span class="n">generate_input</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PASS.para.schema.bunch</span><span class="w"> </span><span class="kn">import</span> <span class="n">BunchConfig</span><span class="p">,</span> <span class="n">InjectionItem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PASS.para.schema.elements</span><span class="w"> </span><span class="kn">import</span> <span class="n">QuadrupoleItem</span><span class="p">,</span> <span class="n">SBendItem</span><span class="p">,</span> <span class="n">SolenoidItem</span>
+
+<span class="n">main</span> <span class="o">=</span> <span class="n">MainConfig</span><span class="p">(</span>
+    <span class="n">beam_name</span><span class="o">=</span><span class="s2">"proton"</span><span class="p">,</span> <span class="n">num_turns</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">circumference</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">,</span>
+    <span class="n">spin_tracking</span><span class="o">=</span><span class="n">SpinTrackingConfig</span><span class="p">(</span><span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">initial_spin</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span>
+<span class="p">)</span>
+<span class="n">main</span><span class="o">.</span><span class="n">timing</span><span class="o">.</span><span class="n">mode</span> <span class="o">=</span> <span class="s2">"off"</span>
+<span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+    <span class="p">[</span><span class="mf">0.001</span><span class="p">,</span> <span class="mf">0.0003</span><span class="p">,</span> <span class="mf">0.002</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.0001</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.01</span><span class="p">],</span>
+    <span class="p">[</span><span class="o">-</span><span class="mf">0.002</span><span class="p">,</span> <span class="mf">0.001</span><span class="p">,</span> <span class="mf">0.001</span><span class="p">,</span> <span class="mf">0.004</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.01</span><span class="p">],</span>
+    <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.001</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+<span class="p">]</span>
+<span class="n">bunch</span> <span class="o">=</span> <span class="n">BunchConfig</span><span class="p">(</span>
+    <span class="n">kinetic_energy</span><span class="o">=</span><span class="mf">400e6</span><span class="p">,</span> <span class="n">num_real_particles</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_macro_particles</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">insert_particle</span><span class="o">=</span><span class="n">rows</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">sequence</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">()</span>
+<span class="n">sequence</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"injection"</span><span class="p">,</span> <span class="n">InjectionItem</span><span class="p">(</span><span class="n">random_seed</span><span class="o">=</span><span class="mi">33</span><span class="p">,</span> <span class="n">bunches</span><span class="o">=</span><span class="p">[</span><span class="n">bunch</span><span class="p">]))</span>
+<span class="n">sequence</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"B1"</span><span class="p">,</span> <span class="n">SBendItem</span><span class="p">(</span>
+    <span class="n">s</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">k0l</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">num_slices</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">"rot-kick-rot"</span><span class="p">,</span> <span class="n">integrator</span><span class="o">=</span><span class="s2">"uniform"</span><span class="p">,</span>
+<span class="p">))</span>
+<span class="n">sequence</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"Q1"</span><span class="p">,</span> <span class="n">QuadrupoleItem</span><span class="p">(</span>
+    <span class="n">s</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">k1l</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span> <span class="n">num_slices</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">"mat-kick-mat"</span><span class="p">,</span> <span class="n">integrator</span><span class="o">=</span><span class="s2">"uniform"</span><span class="p">,</span>
+<span class="p">))</span>
+<span class="n">sequence</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"S1"</span><span class="p">,</span> <span class="n">SolenoidItem</span><span class="p">(</span><span class="n">s</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">bz</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">num_slices</span><span class="o">=</span><span class="mi">4</span><span class="p">))</span>
+<span class="n">sequence</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"spin_end"</span><span class="p">,</span> <span class="n">SpinMonitorItem</span><span class="p">(</span><span class="n">s</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">particle_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">]))</span>
+<span class="n">generate_input</span><span class="p">(</span><span class="n">main</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="s2">"spin_example.json"</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">python spin_example.py</span>
+<span class="go">python -m PASS.validation spin_example.json</span>
+<span class="go">pass-run spin_example.json --output spin_runs --task-name cpu_spin</span>
+</pre></div>
+</div>
+<p>在受支持的 NVIDIA GPU 及兼容 CuPy/CUDA 环境中，可使用相同输入并指定 GPU：</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">pass-run spin_example.json --backend=gpu --output spin_runs --task-name gpu_spin</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="monitor/spinmonitor.html"><span class="doc">极化监视器（SpinMonitor）</span></a> 的结果保存在本次运行的 <code class="docutils literal notranslate"><span class="pre">particle/spin/</span></code>
+目录中。分析时应同时比较平均极化率与存活粒子数。若需进行关闭自旋追踪的
+对照计算，请移除全部 SpinMonitor 命令，省略自旋配置或将 Enabled 设为 false。</p>
+</section>
+<section id="id5">
+<h2>适用范围与验证<a class="headerlink" href="#id5" title="Link to this heading"></a></h2>
+<p>目前建议在受支持的元件模型下开展单束流自旋追踪。CPU 后端支持 Injection、
+Drift、Marker、SBend、Quadrupole、Sextupole、Octupole、Multipole、Solenoid、
+RFCavity 以及受支持的束团排序、切片和监视器命令。GPU 后端支持 Injection、
+Drift、Marker、SBend、Quadrupole、Sextupole、Octupole、Multipole、纯均匀
+轴向场且无安装误差的 Solenoid、RFCavity 和 SpinMonitor。
+GPU 螺线管自旋追踪不支持多极场叠加、场误差、安装误差及元件内部空间电荷；
+在 GPU 上使用固定物理场时，即使关闭自旋追踪，也要求螺线管为纯均匀轴向场且无安装误差。</p>
+<p>程序将拒绝不支持的命令组合、集体效应、元件内部空间电荷以及上游尚未实际
+执行的 SBend 爬升场文件输入；运行前请执行 <a class="reference internal" href="input_validation.html"><span class="doc">JSON 输入文件检测</span></a>。
+Twiss 传输映射尚无自旋模型。目前不支持任意三维场图、张量极化、自旋反作用
+及 EDM 计算。硬边缘场自旋项、理想射频能量增益及均匀螺线管模型不能代替
+实测场图或实际自旋调控系统。</p>
+<p>CPU/GPU 对照可采用相同的注入坐标，检查关闭自旋时的粒子轨道一致性、
+理想轴上偏转磁铁与螺线管的解析自旋转角、自旋模长以及积分切片收敛性。
+定量分析多圈自旋演化时，建议使用双精度轨道坐标，并采用足够的积分步数
+分辨相关共振过程。</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="页脚">
+        <a href="element/rfcavity.html" class="btn btn-neutral float-left" title="射频腔（RFCavity）" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> 上一页</a>
+        <a href="twiss.html" class="btn btn-neutral float-right" title="Twiss 参数输运（Twiss）" accesskey="n" rel="next">下一页 <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; 版权所有 2025-2026 Institute of Modern Physics, Chinese Academy of Sciences。</p>
+  </div>
+
+  利用 <a href="https://www.sphinx-doc.org/">Sphinx</a> 构建，使用的 
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">主题</a>
+    由 <a href="https://readthedocs.org">Read the Docs</a> 开发.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

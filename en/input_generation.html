@@ -103,6 +103,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="injection.html">Injection / Particle Generation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="element/index.html">Element</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spin_tracking.html">Particle spin tracking</a></li>
 <li class="toctree-l1"><a class="reference internal" href="twiss.html">Twiss Transport (Twiss)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="aperture.html">Aperture</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reorganize.html">Bunch Regrouping (ReorganizeBunch)</a></li>
@@ -587,43 +588,49 @@ that verification workflow.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">'float64'</span></code></p></td>
 <td><p>Coordinate storage: float32 or float64.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">num_gpu</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">spin_tracking</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Spin</span> <span class="pre">tracking</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SpinTrackingConfig</span> <span class="pre">|</span> <span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>Optional particle-level spin model, disabled by default; see <a class="reference internal" href="spin_tracking.html"><span class="doc">Particle spin tracking</span></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">num_gpu</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Number</span> <span class="pre">of</span> <span class="pre">GPU</span> <span class="pre">devices</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
 <td><p>Number of GPU devices.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gpu_id</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gpu_id</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Device</span> <span class="pre">Id</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">list[int]</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[0]</span></code></p></td>
 <td><p>List of GPU device identifiers.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_dir</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_dir</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Output</span> <span class="pre">directory</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">'./output'</span></code></p></td>
 <td><p>Output root directory; relative paths resolve against the input JSON directory. Omitted or <code class="docutils literal notranslate"><span class="pre">default</span></code> (case-insensitive) uses <code class="docutils literal notranslate"><span class="pre">output</span></code> beside the first JSON.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">task_name</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">task_name</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Task</span> <span class="pre">name</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">'default'</span></code> (displayed)</p></td>
 <td><p>Optional task name, used as the run-folder name beneath <code class="docutils literal notranslate"><span class="pre">output_dir</span></code>. Omitted, null, blank or <code class="docutils literal notranslate"><span class="pre">default</span></code> (case-insensitive after trimming whitespace) selects the single-level <code class="docutils literal notranslate"><span class="pre">YYYY_MM_DD_HH_MM</span></code> layout and normalizes to an empty string. Both automatic and custom names use collision suffixes <code class="docutils literal notranslate"><span class="pre">_1</span></code>, <code class="docutils literal notranslate"><span class="pre">_2</span></code>, and so on. Subdirectories and result filename rules are unchanged.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">is_plot</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">is_plot</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Is</span> <span class="pre">plot</span> <span class="pre">figure</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">bool</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 <td><p>Generate <a class="reference internal" href="monitor/plotting.html"><span class="doc">monitor figures</span></a> from saved results after successful tracking; default output is the run’s <code class="docutils literal notranslate"><span class="pre">plot/</span></code> directory.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">timing</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">timing</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Timing</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TimingConfig</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TimingConfig()</span></code></p></td>
 <td><p>TimingConfig: mode=command, log_interval=10, warmup_turns=1, include_io=True.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">is_beambeam</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">is_beambeam</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Is</span> <span class="pre">beam-beam</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">bool</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
