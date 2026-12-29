@@ -5,21 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.4] - 2026-12-29
 
 ### Added
 
-- Optional particle-level Thomas–BMT spin tracking on CPU and supported GPU element maps, with SpinMonitor CSV output.
+- Optional particle-level Thomas–BMT spin tracking on CPU and supported GPU element maps, with `SpinMonitor` CSV output.
 - Electric Exciter and magnetic ACDipole, Kicker and Bump spin maps on CPU and GPU.
-- Fixed physical solenoid field and field-integral inputs (Bz and BL).
+- Time tables for signed Exciter kick amplitudes in all four excitation modes, with table editing in the GUI.
+- Support for specifying a fixed solenoid field (`Bz`) or field integral (`BL`).
+
+### Changed
+
+- Preflight now checks the positions and execution order of thin kicks and bunch regrouping. Orbit-only runs warn about early execution. Spin tracking also rejects unreachable sampling positions and gaps or overlaps in the preceding transport.
 
 ### Fixed
 
 - Corrected zero-field bend coordinate rotations and weak-field cancellation, magnetic spin phases and edge terms, and treatment of individual losses.
 - Restored symmetric spin integration for SBend field errors in both rot-kick-rot and drift-kick-drift maps.
 - Recorded nonphysical forward momenta as losses at thin magnetic lenses, drives, RF cavities and quadrupole matrix segments, with either spin setting.
-- Corrected RF and ACDipole sampling at waveform endpoints and prevented accumulated reference-clock rounding from shifting time gates.
-- Added position and order checks for thin kicks and bunch regrouping. Orbit-only preflight warns about early execution. Spin tracking also rejects unreached sampling positions and transport gaps or overlaps before sampling.
+- Corrected RF and ACDipole sampling at waveform endpoints.
+- Prevented accumulated rounding errors in reference flight times from shifting time gates.
 - Aligned GPU bend and solenoid thresholds with CPU tracking and removed an extra float32 rounding step in thin GPU kickers.
 
 ---
