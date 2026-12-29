@@ -59,13 +59,16 @@ commands there must supply distinct Order values. See :doc:`beam_beam`.
   ``Number of Real Particles / Number of Macro Particles`` ratios. Empty bunches
   inherit this fixed weight. RF harmonics remain
   independent of the bunch-grouping harmonic.
+* An enabled RFCavity, thin magnet or thin drive inside an unsplit transport
+  element, or ordered before transport to the same exit, produces a warning
+  in orbit-only runs and an error with spin tracking. Split the transport
+  at the kick or set ``Order`` so the incoming element runs first. PASS does
+  not split or reorder the elements automatically.
 * Spin configuration, supported particle species/anomaly, element and backend
   compatibility, and SpinMonitor requirements when :doc:`spin_tracking` is enabled.
   Only one beam input is allowed, with one or more bunches. Preflight checks
   that each :doc:`monitor/spinmonitor` samples a reached transport boundary.
-  Enabled thin Exciter, ACDipole, Kicker and Bump commands also require a
-  transport boundary. Split a thick element to apply a kick inside it.
-  At a common position, transport must precede the kick.
+  Active thin kicks, including RF cavities, must also sample a reached boundary.
   Up to each of these sampling points, every transport exit must agree with
   the cumulative transported length from injection within an absolute
   tolerance of :math:`10^{-6}` m. The shared position key for command ordering

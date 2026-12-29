@@ -126,7 +126,7 @@ class Config:
 
         from PASS.para.schema.beam_beam import load_beam_beam
         self.beam_beam_enabled, self.beam_beam_configurations = load_beam_beam([raw0] if beam1_path is None else [raw0, raw1])
-        from PASS.validation.relations import find_slice_usage_conflicts, find_spin_position_conflicts
+        from PASS.validation.relations import find_sampling_position_conflicts, find_slice_usage_conflicts
         for beam_id, data in enumerate([raw0] if beam1_path is None else [raw0, raw1]):
             conflicts = find_slice_usage_conflicts(data,
                                                    beam_id=beam_id,
@@ -197,7 +197,7 @@ class Config:
                                          space_charge_enabled=self.space_charge[beam_id].enabled)
             if spin is not None:
                 ordered = sort_commands([(name, command["command"], command) for name, command in sequence.items()], key=lambda row: row[2])
-                conflicts = find_spin_position_conflicts(ordered)
+                conflicts = find_sampling_position_conflicts(ordered, spin_enabled=True)
                 if conflicts:
                     path, _, message = conflicts[0]
                     raise ValueError(f"{path[1]}: {message}")

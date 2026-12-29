@@ -1,4 +1,5 @@
 """Cross-command execution, space-charge geometry, and resource checks."""
+from bisect import bisect_left, bisect_right
 import math
 from types import SimpleNamespace
 
@@ -118,13 +119,14 @@ def find_slice_usage_conflicts(data, *, beam_id=0, beam_beam_configurations=None
     return conflicts
 
 
-def find_spin_position_conflicts(ordered):
-    """Thin drives and monitors need the clock and coordinates at their declared position."""
+def find_sampling_position_conflicts(ordered, *, spin_enabled):
+    """Check sampling against transport exits without changing the user's sequence."""
     from PASS.utils.command_order import command_position_key
 
     transports = []
     samples = []
-    transport_kinds = {"drift", "sbend", "quadrupole", "sextupole", "octupole", "multipole", "solenoid", "kicker", "bump"}
+    magnets = {"sbend", "quadrupole", "sextupole", "octupole", "multipole", "solenoid", "kicker"}
+    thin_kinds = magnets | {"exciter", "acdipole", "rfcavity", "bump"}
     # Match the absolute geometry tolerance and compensated length sum of
     # the MAD-X importer. Endpoint ordering still uses command_position_key.
     geometry_tolerance = 1e-6
@@ -134,7 +136,9 @@ def find_spin_position_conflicts(ordered):
         end = command_position_key(values)
         key = kind.casefold()
         length = _value(values, "Length (m)", 0.)
-        if key in transport_kinds and is_finite_number(length) and length >= const.eps:
+        if not is_finite_number(length):
+            continue
+        if ((key in magnets and length > const.eps) or (key == "drift" and length >= const.eps) or (key == "bump" and length > 0.)):
             exit_s = _value(values, "S (m)")
             start = exit_s - length
             transports.append((index, name, command_position_key({"S (m)": start}), end))
@@ -144,36 +148,44 @@ def find_spin_position_conflicts(ordered):
             distance = updated
             if discontinuity is None and abs(exit_s - distance) > geometry_tolerance:
                 discontinuity = index, name, exit_s, distance
-        elif key == "spinmonitor":
+        elif spin_enabled and key == "spinmonitor":
             samples.append((index, name, end, "SpinMonitor", "monitor"))
-        elif key in {"exciter", "acdipole", "kicker", "bump"}:
-            enabled = _value(values, "Is enabled" if key == "acdipole" else "Enable", True)
+        elif key in thin_kinds:
+            enabled = _value(values, "Is enabled" if key in {"acdipole", "rfcavity"} else "Enable", True)
             if enabled:
                 samples.append((index, name, end, kind, "kick"))
+    # Match open interiors separately from same-exit ordering. A lattice can
+    # have thousands of thin magnets and should not scan every drift per kick.
+    positions = sorted({position for _, _, position, _, _ in samples})
+    interiors = {}
+    exits = {}
+    for index, name, start, end in transports:
+        exits[end] = index, name
+        for position in positions[bisect_right(positions, start):bisect_left(positions, end)]:
+            interiors.setdefault(position, name)
     conflicts = []
+    prefix = "spin" if spin_enabled else "sequence"
     for index, name, position, kind, role in samples:
         path = ("Sequence", name)
-        arrived = position == 0
-        for transport_index, element, start, end in transports:
-            if start < position < end:
-                conflicts.append(((*path, "S (m)"), f"spin.{role}_inside", f"{kind} 位于未拆分厚元件 {element!r} 内部，请在真实传输边界采样"))
-                break
-            if position == end:
-                if index < transport_index:
-                    conflicts.append(((*path, "Order"), f"spin.{role}_order", f"{kind} 必须在传输 {element!r} 到达该截面之后执行，请检查 Order"))
-                    break
-                arrived = True
-        else:
-            if not arrived:
-                conflicts.append(((*path, "S (m)"), f"spin.{role}_unreached", f"此位置没有结束于该处的传输元件，请补充漂移或将 {kind} 移至实际传输边界"))
-            elif discontinuity is not None and discontinuity[0] < index:
-                # Report the earliest broken link once, only when it affects a sample.
-                _, element, exit_s, distance_at_exit = discontinuity
-                reason = "缺少传输" if exit_s > distance_at_exit else "传输重叠"
-                message = (f"{kind} {name!r} 前的路径{reason}：{element!r} 的出口 S={exit_s:.16g} m，"
-                           f"从注入面累计传输长度为 {distance_at_exit:.16g} m，容差 {geometry_tolerance:g} m")
-                conflicts.append((("Sequence", element, "S (m)"), "spin.transport_path", message))
-                discontinuity = None
+        if position in interiors:
+            element = interiors[position]
+            conflicts.append(((*path, "S (m)"), f"{prefix}.{role}_inside", f"{kind} 位于未拆分厚元件 {element!r} 内部，请在真实传输边界采样"))
+        elif position in exits and index < exits[position][0]:
+            element = exits[position][1]
+            conflicts.append(((*path, "Order"), f"{prefix}.{role}_order", f"{kind} 必须在传输 {element!r} 到达该截面之后执行，请检查 Order"))
+        elif not spin_enabled:
+            # Ordinary orbit models can include other transport types and intentional gaps.
+            continue
+        elif position != 0 and position not in exits:
+            conflicts.append(((*path, "S (m)"), f"spin.{role}_unreached", f"此位置没有结束于该处的传输元件，请补充漂移或将 {kind} 移至实际传输边界"))
+        elif discontinuity is not None and discontinuity[0] < index:
+            # Report the earliest broken link once, only when it affects a sample.
+            _, element, exit_s, distance_at_exit = discontinuity
+            reason = "缺少传输" if exit_s > distance_at_exit else "传输重叠"
+            message = (f"{kind} {name!r} 前的路径{reason}：{element!r} 的出口 S={exit_s:.16g} m，"
+                       f"从注入面累计传输长度为 {distance_at_exit:.16g} m，容差 {geometry_tolerance:g} m")
+            conflicts.append((("Sequence", element, "S (m)"), "spin.transport_path", message))
+            discontinuity = None
     return conflicts
 
 
@@ -211,9 +223,8 @@ def check_relations(check):
         check.add(("Sequence", ), "sequence.order", str(exc))
     check_slow_extraction(check, ordered)
     check_transverse_feedback(check, ordered)
-    if check.spin_enabled:
-        for path, code, message in find_spin_position_conflicts(ordered):
-            check.add(path, code, message)
+    for path, code, message in find_sampling_position_conflicts(ordered, spin_enabled=check.spin_enabled):
+        check.add(path, code, message, not check.spin_enabled)
     valid_slices, used, contributions = set(), set(), []
     slice_positions = {}
     for name, kind, v in ordered:
